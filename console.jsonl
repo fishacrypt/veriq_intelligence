@@ -1,0 +1,26 @@
+{"level":"log","message":"isRisk ==== undefined","timestamp":1797206485594}
+{"level":"log","message":"isRisk ==== false","timestamp":1797206529788}
+{"level":"log","message":"isRisk ==== false","timestamp":1797206582392}
+{"level":"debug","message":"[vite] connected.","timestamp":1797206582419}
+{"level":"error","message":"[vite] Failed to reload /src/index.css. This could be due to syntax errors or importing non-existent modules. (see errors above)","timestamp":1797206600806}
+{"level":"debug","message":"[vite] hot updated: /src/index.css","timestamp":1797206600806}
+{"level":"log","message":"isRisk ==== false","timestamp":1797207413015}
+{"level":"log","message":"isRisk ==== false","timestamp":1797207572479}
+{"level":"log","message":"isRisk ==== false","timestamp":1797208375314}
+{"level":"log","message":"isRisk ==== undefined","timestamp":1797411477753}
+{"level":"log","message":"isRisk ==== false","timestamp":1797411483820}
+{"level":"log","message":"isRisk ==== false","timestamp":1797411708529}
+{"level":"debug","message":"[vite] hot updated: /src/index.css","timestamp":1797411764131}
+{"level":"debug","message":"[vite] hot updated: /src/views/InfoViews.tsx","timestamp":1797411764132}
+{"level":"debug","message":"[vite] invalidate /src/components/OverviewParts.tsx: Could not Fast Refresh (\"SUGGESTIONS\" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports","timestamp":1797411764133}
+{"level":"debug","message":"[vite] hot updated: /src/components/OverviewParts.tsx","timestamp":1797411764133}
+{"level":"debug","message":"[vite] hot updated: /src/index.css","timestamp":1797411765173}
+{"level":"debug","message":"[vite] hot updated: /src/views/OverviewView.tsx","timestamp":1797411765173}
+{"level":"debug","message":"[vite] hot updated: /src/views/AssistantView.tsx","timestamp":1797411765173}
+{"level":"log","message":"isRisk ==== false","timestamp":1797412027787}
+{"level":"log","message":"isRisk ==== false","timestamp":1797412100374}
+{"level":"log","message":"isRisk ==== false","timestamp":1797416448342}
+{"level":"log","message":"isRisk ==== false","timestamp":1797416472254}
+{"level":"debug","message":"[vite] connected.","timestamp":1797416477439}
+{"level":"log","message":"isRisk ==== false","timestamp":1797416477553}
+{"level":"log","message":"isRisk ==== false","timestamp":1797418024853}

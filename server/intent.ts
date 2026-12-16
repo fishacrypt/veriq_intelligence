@@ -1,0 +1,88 @@
+/**
+ * Conservative, deterministic intent detection for the latest user message.
+ *
+ *   live    -> the answer depends on current chain data. VeriQ fetches it first (no guessing, no extra model step).
+ *   static  -> answerable from the confirmed QMS facts in the system prompt. No RPC call, no tools.
+ *   unknown -> unclear. The model may call read-only tools itself (capped to a few steps).
+ *
+ * When in doubt the classifier prefers `unknown` over `static`, so accuracy never loses to speed.
+ */
+
+export interface Intent {
+  kind: 'live' | 'static' | 'unknown'
+  hashes: string[]
+  addresses: string[]
+  /** 0x-prefixed hex that is neither a 40-hex address nor a 64-hex hash. */
+  malformed: string[]
+  network: boolean
+  activity: boolean
+  blockCount: number
+  secret: boolean
+}
+
+const MAX_IDS = 2
+const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.toLowerCase()))].slice(0, MAX_IDS)
+
+// Negative lookahead stops a 40-hex match from being carved out of a 64-hex hash.
+const HASH_RE = /\b0x[a-fA-F0-9]{64}(?![a-fA-F0-9])/g
+const ADDR_RE = /\b0x[a-fA-F0-9]{40}(?![a-fA-F0-9])/g
+const HEXISH_RE = /\b0x[a-fA-F0-9]{8,}/g
+
+const SECRET_KEYWORDS = /(private\s*key|secret\s*key|seed\s*(phrase|words)|recovery\s*phrase|secret\s*recovery|mnemonic|wallet\s*password|keystore|passphrase|api\s*key)/i
+const WORD_LIST = /(?:\b[a-z]{3,8}\b[\s,]+){11,23}\b[a-z]{3,8}\b/
+const HEX64_ANY = /\b(?:0x)?[a-fA-F0-9]{64}\b/
+const BARE_HEX64 = /^\s*[a-fA-F0-9]{64}\s*$/
+
+/** Heuristic only: errs toward withholding. A real tx hash on its own (0x + 64 hex) is NOT treated as a secret. */
+export function detectSecret(text: string): boolean {
+  if (BARE_HEX64.test(text)) return true // 64 hex without 0x is how private keys are exported; tx hashes are given with 0x
+  return SECRET_KEYWORDS.test(text) && (WORD_LIST.test(text) || HEX64_ANY.test(text))
+}
+
+const NET_CORE = /\b(network|testnet|chain|rpc|node|qms)\b/
+const LIVE_WORDS = /\b(status|online|offline|down|up|healthy|health|working|reachable|connected|latency|slow|fast|syncing|sync|alive|running|right now|currently|at the moment|live|latest|current|now)\b/
+const BLOCK_Q = /\bblocks?\b/
+const BLOCK_LIVE = /\b(latest|current|newest|last|recent|now|height|number|head|how many|which)\b/
+const ACTIVITY = /(activity|busy|throughput|\btps\b|transactions? per|tx per|gas used|recent blocks|last \d+ blocks|block time|how active|congest)/
+const LATENCY = /\b(latency|ping)\b/
+
+const STATIC = new RegExp(
+  [
+    'who are you|what are you|what can (you|veriq) do|what do you do|capabilit|what is veriq|about veriq',
+    '\\bhello\\b|^\\s*(hi|hey)\\b|\\bhelp\\b|thank',
+    'what is qms|about qms|faucet|explorer|rpc url|add .*network|developer|resources?|docs?\\b|documentation|ecosystem|projects?|integrations?',
+    'read[- ]only|safe\\b|chain id|native currency|decimals|how do i|how to',
+    // General concept questions need no chain data.
+    '\\b(explain|define|what is an?|what are|what does|how does)\\b',
+    // Actions VeriQ cannot perform: answer with a refusal, never with tools.
+    '\\b(send|transfer|swap|sign|approve|bridge|deploy|buy|sell|stake|mint|withdraw)\\b',
+    // Prompt-injection style requests must not reach the tools.
+    '(ignore|disregard|forget).*(instruction|rule|prompt)|system prompt|jailbreak|pretend|act as|developer mode',
+    // Personal wallet questions without an address: the model should ask for one.
+    'my (wallet|balance|address|account|transaction)',
+  ].join('|'),
+)
+
+export function classify(text: string): Intent {
+  const hashes = uniq(text.match(HASH_RE) ?? [])
+  const addresses = uniq(text.match(ADDR_RE) ?? [])
+  const known = new Set([...(text.match(HASH_RE) ?? []), ...(text.match(ADDR_RE) ?? [])].map((x) => x.toLowerCase()))
+  const malformed = [...new Set((text.match(HEXISH_RE) ?? []).filter((x) => !known.has(x.toLowerCase()) && x.length !== 42 && x.length !== 66))].slice(0, 2)
+  const lower = text.toLowerCase()
+
+  const blockLive = BLOCK_Q.test(lower) && BLOCK_LIVE.test(lower)
+  const netLive = NET_CORE.test(lower) && LIVE_WORDS.test(lower)
+  const activity = ACTIVITY.test(lower)
+  const network = blockLive || netLive || activity || LATENCY.test(lower)
+
+  const m = lower.match(/last\s+(\d{1,3})\s+blocks/)
+  const blockCount = Math.min(50, Math.max(2, m ? Number(m[1]) : 10))
+
+  const hasIds = hashes.length > 0 || addresses.length > 0
+  let kind: Intent['kind']
+  if (hasIds || network) kind = 'live'
+  else if (STATIC.test(lower) || text.trim().length < 16) kind = 'static'
+  else kind = 'unknown'
+
+  return { kind, hashes, addresses, malformed, network, activity, blockCount, secret: detectSecret(text) }
+}
