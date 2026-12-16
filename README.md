@@ -2,8 +2,6 @@
 
 VeriQ is a read-only intelligence agent for the QMS ecosystem. It shows live QMS Testnet status, block activity, public wallet balances and transaction details, and answers questions through a Gemini-powered assistant that reads the chain before it speaks. Intelligence you can verify.
 
-Built with [Arc Studio](https://studio.arc.io)
-
 ## Tech stack
 
 - React 18, Vite, TypeScript, Tailwind CSS
