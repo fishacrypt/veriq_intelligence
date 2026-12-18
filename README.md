@@ -22,47 +22,34 @@ Other commands: `bun run check` (lint and typecheck), `bun run build:web` (front
 
 ### Environment variables
 
-Backend (Railway service). All are read only by the API server and never sent to the browser.
+All are read only by the backend and never sent to the browser. There is no `VITE_` variable.
 
 - `GOOGLE_GENERATIVE_AI_API_KEY` (required for AI answers): Gemini key. Without it VeriQ answers common questions directly from live RPC data.
-- `NODE_ENV=production`: enables the production origin policy.
-- `ALLOWED_ORIGINS`: comma-separated frontend origins allowed to call the API, exact match, no wildcards (for example your Vercel production domain). With none set, only same-origin browser requests are accepted. `VERIQ_ALLOWED_ORIGINS` still works as an alias.
-- `VERIQ_TRUST_PROXY=true`: use the proxy's `X-Real-IP` as the client address for rate limiting. Set on Railway, which overwrites that header. Leave unset when the server is reachable directly.
-- `PORT`: injected by Railway. Locally the server uses 3001 (or `VERIQ_API_PORT`).
-- Optional: `VERIQ_MODEL` (default `gemini-3.8-flash`), `VERIQ_API_HOST` (default `0.0.0.0`), `VERIQ_LOG=off`, `VERIQ_RATE_LIMIT=off`, `VERIQ_RATE_CHAT_PER_MIN`, `VERIQ_RATE_LOOKUP_PER_MIN`, `VERIQ_RATE_READ_PER_MIN`, `VERIQ_MAX_CONCURRENT_CHATS`.
-
-Frontend (Vercel project):
-
-- `VITE_API_URL`: public URL of the Railway backend (for example `https://<service>.up.railway.app`). Read at build time; in local development the Vite proxy is used instead. Public values only: every `VITE_` variable is visible in the browser.
+- Optional: `VERIQ_MODEL` (default `gemini-3.8-flash`), `VERIQ_LOG=off`, `VERIQ_RATE_LIMIT=off`, `VERIQ_RATE_CHAT_PER_MIN`, `VERIQ_RATE_LOOKUP_PER_MIN`, `VERIQ_RATE_READ_PER_MIN`, `VERIQ_MAX_CONCURRENT_CHATS`.
+- Optional, cross-origin callers only: `ALLOWED_ORIGINS` (comma-separated exact origins, no wildcards). Requests from the deployed app itself are same-origin and need nothing.
+- Optional, standalone server only: `PORT` / `VERIQ_API_PORT` (default 3001), `VERIQ_API_HOST`, `VERIQ_TRUST_PROXY=true` (use `X-Real-IP` behind a proxy that overwrites it).
 
 `.env.example` lists these names without values.
 
-## Deployment
+## Deployment (Vercel only)
 
-Frontend on Vercel, backend on Railway, data from QMS Testnet. No database or other service is needed. Nothing is deployed by this repository on its own.
+One Vercel project serves the Vite frontend and the API on the same domain. The API runs as Vercel Functions on the Bun runtime (`bunVersion: "1.x"` in `vercel.json`).
 
-### Backend: Railway
+- `server/app.ts` holds the request handler (routing, validation, rate limits, chat). `server/index.ts` mounts it on `Bun.serve()` for local use. `api/*.ts` mount the same handler as Vercel Functions through `server/vercel.ts`, so the logic exists once.
+- Routes: `/api/health`, `/api/status`, `/api/network`, `/api/blocks`, `/api/ecosystem`, `/api/chat`, `/api/wallet/<address>`, `/api/tx/<hash>`. One small file per route in `api/` (plain Vite projects do not support catch-all function files).
+- `vercel.json`: install `bun install --frozen-lockfile`, build `bun run build:web`, output `dist`, chat and lookup functions limited to 60 s, and a single-page-app fallback that excludes `/api/`.
 
-1. Create a Railway service from this repository (root directory). Railway detects Bun from `bun.lock`.
-2. Service settings:
-   - Start command: `bun run server/index.ts` (same as `bun run start`)
-   - Healthcheck path: `/health` (answers without calling the RPC, so a QMS outage never restarts the service). `/status` and `/network` also work.
-   - Build command: leave empty. There is no backend build step.
-3. Variables: `GOOGLE_GENERATIVE_AI_API_KEY`, `NODE_ENV=production`, `VERIQ_TRUST_PROXY=true`, `ALLOWED_ORIGINS=<your Vercel origin>`.
-4. Generate a public domain and copy it for `VITE_API_URL`.
+Steps:
 
-This repository has no `railway.json`: Railway has deprecated config files and does not let new services use them, so these settings live in the dashboard.
+1. Import the repository in Vercel.
+2. Add `GOOGLE_GENERATIVE_AI_API_KEY` under Project Settings, Environment Variables (Production, and Preview if you want AI there).
+3. Deploy.
 
-### Frontend: Vercel
+### Limits
 
-1. Import the repository. `vercel.json` sets the install command, build command (`bun run build:web`), output directory (`dist`) and the single-page-app fallback.
-2. Set `VITE_API_URL` to the Railway public URL (no trailing slash, no secrets), then deploy.
-3. Add the final Vercel domain to Railway `ALLOWED_ORIGINS` and redeploy the backend. Preview URLs differ per deployment, so add one only if you need to test it.
-
-### Notes
-
-- Rate limiting is in memory, per process. It protects a single instance only and is not global.
-- A plain `bun run build` is intentionally not defined, so Railway's builder does not try to run a frontend build for the backend service. Use `bun run build:web` for the frontend.
+- Rate limiting is in memory, per function instance. It is not shared across Vercel instances and not global. Add Vercel Firewall rate limiting for a hard limit.
+- Chat answers stream; a request is cut off after 60 s. Plan limits for function duration apply.
+- Functions are stateless. Short in-memory caches (block data, network status) live only as long as an instance.
 
 ## Network
 

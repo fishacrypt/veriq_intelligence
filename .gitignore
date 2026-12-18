@@ -2,3 +2,7 @@
 node_modules
 dist
 .circle
+
+# Local development traces
+console.jsonl
+traces.jsonl

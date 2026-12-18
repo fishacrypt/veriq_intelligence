@@ -49,3 +49,9 @@ bun run dev
 - `server/qms.ts` conventions: `ok:false` + `errorKind` (`invalid-input` or `rpc-error`) means unknown data; `found:false` means the chain says it does not exist; `"0"` is a real zero. Fees come only from receipts; no block number means pending.
 - Rate limiting is per process. Do not describe it as global protection.
 - Secrets pasted into chat are withheld by `detectSecret` and never reach the model or logs.
+
+## Deployment (Vercel only)
+
+- Frontend and API share one Vercel project and domain. The browser always calls same-origin `/api/*`; there is no `VITE_API_URL`.
+- API = Vercel Functions on the Bun runtime (`bunVersion: "1.x"`). `api/*.ts` (one file per route; plain Vite projects have no catch-all function files) call `server/vercel.ts`, which calls the same `handle()` in `server/app.ts` as the local `Bun.serve()` in `server/index.ts`. Never duplicate route logic.
+- `vercel.json` SPA rewrite excludes `/api/`. Rate limiting stays per instance, never describe it as global.

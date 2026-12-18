@@ -11,8 +11,16 @@ import { PROD, acquireChatSlot, checkRate, clientKey, originPolicy, readJsonBody
  * (see README "Deployment") without touching the logic here.
  */
 export interface RequestContext {
-  /** Socket address of the caller, when the runtime exposes it. */
+  /**
+   * Address of the caller. Provide it only when the value is trustworthy (a socket address, or a header that the
+   * hosting platform itself overwrites). It is the rate-limit key unless VERIQ_TRUST_PROXY=true.
+   */
   ip?: string
+  /**
+   * Path prefix to strip before routing. Vercel delivers `/api/network` to the function, while the local server
+   * receives `/network` (the Vite dev proxy removes `/api`). Both reach the same routes.
+   */
+  basePath?: string
 }
 
 const MAX_CHAT_BODY_BYTES = 32 * 1024
@@ -74,7 +82,9 @@ export async function handle(req: Request, ctx: RequestContext = {}): Promise<Re
   try {
     if (req.url.length > 2048) return done(414, fail(414, 'URL too long.'))
     const url = new URL(req.url)
-    const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname
+    let path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname
+    const base = ctx.basePath
+    if (base && path.startsWith(`${base}/`)) path = path.slice(base.length)
     if (path.length > MAX_PATH_LENGTH) return done(414, fail(414, 'URL too long.'))
 
     const policy = originPolicy(req)

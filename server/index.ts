@@ -3,7 +3,7 @@ import { handle } from './app'
 import { log } from './metrics'
 import { ALLOWED, PROD } from './protect'
 
-/** Hosting platforms (Railway) inject PORT. VERIQ_API_PORT is an explicit override; 3001 is the local default. */
+/** Standalone local/long-running server. PORT or VERIQ_API_PORT override the 3001 default. (Vercel uses api/*.ts instead.) */
 function resolvePort(): number {
   for (const raw of [process.env.PORT, process.env.VERIQ_API_PORT]) {
     const n = Number(raw)
@@ -12,7 +12,7 @@ function resolvePort(): number {
   return 3001
 }
 const PORT = resolvePort()
-// 0.0.0.0 is reachable from Railway's public edge. Set VERIQ_API_HOST=:: only if you need IPv6 private networking.
+// All interfaces by default. Override with VERIQ_API_HOST (for example 127.0.0.1 or ::).
 const HOST = process.env.VERIQ_API_HOST || '0.0.0.0'
 
 const server = Bun.serve({

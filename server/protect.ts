@@ -7,12 +7,14 @@
  *   - with N instances (or serverless invocations that do not share memory) each has its own counters,
  *   - counters reset when the process restarts,
  *   - it cannot stop a distributed flood.
- * For a hosted production deployment, enforce limits at the platform edge (firewall / WAF / API gateway) or back
+ * On Vercel Functions, instances are created and recycled by the platform, so each instance keeps its own counters.
+ * For a hosted production deployment, enforce limits at the platform edge (Vercel Firewall rate limiting) or back
  * `RateLimiter` with a shared store. This in-memory limiter is a last-line safeguard that also keeps a single-process
- * deployment (one container or VM) and local development honest.
+ * deployment and local development honest.
  */
 
-export const PROD = process.env.NODE_ENV === 'production'
+/** Fail closed: Vercel production and preview deployments are production even if NODE_ENV is not set. */
+export const PROD = process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production' || process.env.VERCEL_ENV === 'preview'
 
 // ---------------------------------------------------------------------------------------------
 // Rate limiting
