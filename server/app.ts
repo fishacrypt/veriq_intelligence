@@ -1,9 +1,9 @@
-import { ECOSYSTEM } from '../src/lib/qms-knowledge'
-import type { ApiStatus } from '../src/lib/qms-types'
-import { GEMINI_MODEL, chatBodySchema, chatStream, geminiConfigured } from './chat'
-import { log } from './metrics'
-import { MAX_BLOCKS, MIN_BLOCKS, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms'
-import { PROD, acquireChatSlot, checkRate, clientKey, originPolicy, readJsonBody, type Bucket } from './protect'
+import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
+import type { ApiStatus } from '../src/lib/qms-types.js'
+import { GEMINI_MODEL, chatBodySchema, chatStream, geminiConfigured } from './chat.js'
+import { log } from './metrics.js'
+import { MAX_BLOCKS, MIN_BLOCKS, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
+import { PROD, acquireChatSlot, checkRate, clientKey, originPolicy, readJsonBody, type Bucket } from './protect.js'
 
 /**
  * Portable request handler built only on Web-standard Request/Response.

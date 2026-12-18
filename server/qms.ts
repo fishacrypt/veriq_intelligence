@@ -1,7 +1,7 @@
 import { BaseError, TransactionNotFoundError, TransactionReceiptNotFoundError, createPublicClient, formatEther, formatGwei, getAddress, http, isAddress, isHash } from 'viem'
-import { QMS_TESTNET, explorerAddressUrl, explorerTxUrl, qmsTestnet } from '../src/lib/qms-network'
-import type { BlockSummary, NetworkStatus, RecentBlocks, TransactionInfo, WalletInfo } from '../src/lib/qms-types'
-import { timed } from './metrics'
+import { QMS_TESTNET, explorerAddressUrl, explorerTxUrl, qmsTestnet } from '../src/lib/qms-network.js'
+import type { BlockSummary, NetworkStatus, RecentBlocks, TransactionInfo, WalletInfo } from '../src/lib/qms-types.js'
+import { timed } from './metrics.js'
 
 /**
  * Read-only QMS Testnet access. Everything returned here comes from an actual RPC response.

@@ -1,7 +1,7 @@
 import { tool } from 'ai'
 import { z } from 'zod'
-import { ECOSYSTEM } from '../src/lib/qms-knowledge'
-import { MAX_BLOCKS, MIN_BLOCKS, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms'
+import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
+import { MAX_BLOCKS, MIN_BLOCKS, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
 
 /**
  * Read-only tools exposed to the model. Every tool reads the real QMS RPC; none can sign or send.
