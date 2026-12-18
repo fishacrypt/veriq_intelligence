@@ -1,12 +1,12 @@
 import { google } from '@ai-sdk/google'
 import { stepCountIs, streamText } from 'ai'
 import { z } from 'zod'
-import { ECOSYSTEM, QMS_FACTS, SECRET_WARNING, buildSystemPrompt } from '../src/lib/qms-knowledge'
-import type { ChatEvent, NetworkStatus, RecentBlocks, TransactionInfo, WalletInfo } from '../src/lib/qms-types'
-import { classify, detectSecret, type Intent } from './intent'
-import { log } from './metrics'
-import { getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms'
-import { veriqTools } from './tools'
+import { ECOSYSTEM, QMS_FACTS, SECRET_WARNING, buildSystemPrompt } from '../src/lib/qms-knowledge.js'
+import type { ChatEvent, NetworkStatus, RecentBlocks, TransactionInfo, WalletInfo } from '../src/lib/qms-types.js'
+import { classify, detectSecret, type Intent } from './intent.js'
+import { log } from './metrics.js'
+import { getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
+import { veriqTools } from './tools.js'
 
 export const GEMINI_MODEL = process.env.VERIQ_MODEL || 'gemini-3.8-flash'
 export const geminiConfigured = () => Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY)
