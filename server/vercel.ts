@@ -1,4 +1,4 @@
-import { handle } from './app'
+import { handle } from './app.js'
 
 /**
  * Entry used by the Vercel Functions in /api. It reuses the same request handler as the local server (server/app.ts):
