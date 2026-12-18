@@ -1,5 +1,5 @@
-import { QMS_TESTNET } from './qms-network'
-import type { EcosystemInfo } from './qms-types'
+import { QMS_TESTNET } from './qms-network.js'
+import type { EcosystemInfo } from './qms-types.js'
 
 /**
  * QMS knowledge base. Only facts that are confirmed are listed here.
