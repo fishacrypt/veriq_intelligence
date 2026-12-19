@@ -58,7 +58,8 @@ async function gatherLive(intent: Intent, emit: Emit): Promise<LiveResult[]> {
     jobs.push({ name: 'getWalletInfo', input: { address }, run: () => getWalletInfo(address) })
     if (intent.addressActivity) jobs.push({ name: 'getAddressActivity', input: { address }, run: () => getAddressActivity(address) })
     if (intent.tokenActivity) jobs.push({ name: 'getAddressTokenTransfers', input: { address }, run: () => getAddressTokenTransfers(address) })
-    if (intent.contractMetadata) jobs.push({ name: 'getContractMetadata', input: { address }, run: () => getContractMetadata(address) })\n  }
+    if (intent.contractMetadata) jobs.push({ name: 'getContractMetadata', input: { address }, run: () => getContractMetadata(address) })
+  }
   if (intent.network && !intent.blockIdentifier && !intent.finality && intent.hashes.length === 0) jobs.push({ name: 'getNetworkStatus', input: {}, run: () => getNetworkStatus() })
   if (intent.activity && intent.hashes.length === 0 && !intent.blockIdentifier) jobs.push({ name: 'getRecentBlocks', input: { count: intent.blockCount }, run: () => getRecentBlocks(intent.blockCount) })
   const ids = jobs.map((j, i) => ({ ...j, id: `p${i + 1}` }))
@@ -267,7 +268,21 @@ function describe(r: LiveResult): string {
     if (!w.ok) return `Wallet lookup failed (${w.errorKind ?? 'error'}): ${w.error}`
     return `${w.address} is ${w.kind === 'contract' ? 'a contract' : 'an externally owned account'} holding ${w.balance} QMS, with ${w.transactionCount} outgoing transactions (RPC transaction count/nonce, not total historical activity).\n${w.explorerUrl}`
   }
-  if (r.name === 'getAddressActivity' || r.name === 'getAddressTokenTransfers') {\n    const data = r.output as { ok: boolean; address?: string; items?: any[]; nextPage?: string | null; error?: string; source?: string }\n    if (!data.ok) return `${r.name === 'getAddressActivity' ? 'Address transaction history' : 'Token transfer history'} could not be retrieved from the indexed explorer: ${data.error ?? 'unknown error'}`\n    if (!data.items?.length) return `The indexed explorer returned no ${r.name === 'getAddressActivity' ? 'transactions' : 'token transfers'} for ${data.address} on this result page. This does not establish that the address has never been active.`\n    const rows = data.items.slice(0, 20).map((x: any) => r.name === 'getAddressActivity' ? `- ${x.direction}: ${x.hash ?? 'hash unavailable'} | ${x.status ?? 'status unknown'} | block ${x.blockNumber ?? 'unknown'} | ${x.value ?? 'value unavailable'} QMS | fee ${x.fee ?? 'unavailable'} QMS | ${x.timestamp ?? 'time unavailable'}` : `- ${x.direction}: ${x.amount ?? 'amount unavailable'} ${x.symbol ?? x.token ?? 'token'} | ${x.tokenAddress ?? 'token address unavailable'} | tx ${x.transactionHash ?? 'hash unavailable'} | ${x.timestamp ?? 'time unavailable'}`)\n    return `${r.name === 'getAddressActivity' ? 'Indexed address transactions' : 'Indexed ERC-20 transfers'} for ${data.address} (source: QMSScan explorer):\\n${rows.join('\\n')}${data.nextPage ? '\\nMore results are available using the returned pagination cursor.' : ''}`\n  }\n  if (r.name === 'getContractMetadata') {\n    const data = r.output as { ok: boolean; address?: string; isVerified?: boolean; name?: string | null; compilerVersion?: string | null; abiAvailable?: boolean; explorerUrl?: string; error?: string }\n    if (!data.ok) return `Explorer contract metadata unavailable: ${data.error ?? 'unknown error'}`\n    return `${data.address} contract verification: ${data.isVerified ? 'verified' : 'not verified in the explorer'}. Name: ${data.name ?? 'not supplied'}. Compiler: ${data.compilerVersion ?? 'not supplied'}. ABI available: ${data.abiAvailable ? 'yes' : 'no'}. ${data.explorerUrl ?? ''}`\n  }\n  if (r.name === 'getFinalityStatus') {
+  if (r.name === 'getAddressActivity' || r.name === 'getAddressTokenTransfers') {
+    const data = r.output as { ok: boolean; address?: string; items?: any[]; nextPage?: string | null; error?: string }
+    if (!data.ok) return `Indexed explorer lookup failed: ${data.error ?? 'unknown error'}`
+    if (!data.items?.length) return `The indexed explorer returned no records on this page for ${data.address}. This does not prove the address has never been active.`
+    const rows = data.items.slice(0, 20).map((x: any) => r.name === 'getAddressActivity'
+      ? `- ${x.direction}: ${x.hash ?? 'hash unavailable'} | ${x.status ?? 'status unknown'} | block ${x.blockNumber ?? 'unknown'} | ${x.value ?? 'value unavailable'} QMS | fee ${x.fee ?? 'unavailable'} QMS | ${x.timestamp ?? 'time unavailable'}`
+      : `- ${x.direction}: ${x.amount ?? 'amount unavailable'} ${x.symbol ?? x.token ?? 'token'} | ${x.tokenAddress ?? 'token address unavailable'} | tx ${x.transactionHash ?? 'hash unavailable'} | ${x.timestamp ?? 'time unavailable'}`)
+    return `${r.name === 'getAddressActivity' ? 'Indexed address transactions' : 'Indexed ERC-20 transfers'} for ${data.address} (QMSScan):\n${rows.join('\n')}${data.nextPage ? '\nMore results are available using the returned cursor.' : ''}`
+  }
+  if (r.name === 'getContractMetadata') {
+    const data = r.output as { ok: boolean; address?: string; isVerified?: boolean; name?: string | null; compilerVersion?: string | null; abiAvailable?: boolean; explorerUrl?: string; error?: string }
+    if (!data.ok) return `Contract metadata unavailable: ${data.error ?? 'unknown error'}`
+    return `${data.address} verification: ${data.isVerified ? 'verified' : 'not verified in the explorer'}. Name: ${data.name ?? 'not supplied'}. Compiler: ${data.compilerVersion ?? 'not supplied'}. ABI available: ${data.abiAvailable ? 'yes' : 'no'}. ${data.explorerUrl ?? ''}`
+  }
+  if (r.name === 'getFinalityStatus') {
     const f = r.output as FinalityStatus
     if (!f.ok) return `QMS finality status could not be retrieved: ${f.error}`
     const latest = f.latestBlock === undefined ? 'unavailable' : String(f.latestBlock)
