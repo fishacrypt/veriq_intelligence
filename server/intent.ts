@@ -84,6 +84,7 @@ export function classify(text: string): Intent {
   const activity = ACTIVITY.test(lower)
   const addressActivity = /\b(address|account|wallet)\b/.test(lower) && /\b(activity|history|transactions?|transfers?|doing|interactions?)\b/.test(lower)
   const tokenActivity = /\b(token|erc.?20)\b/.test(lower) && /\b(transfers?|activity|history)\b/.test(lower)
+  const tokenMetadata = /\b(token|erc.?20)\b/.test(lower) && /\b(metadata|profile|details|supply|decimals|symbol|holders?)\b/.test(lower) && addresses.length > 0
   const contractMetadata = /\b(contract|verified|source code|compiler|abi)\b/.test(lower) && addresses.length > 0
   // Explanatory questions about protocol concepts (e.g. "Explain how QMS combines
   // PoUW with post-quantum finality") must reach Gemini, not be mistaken for a
@@ -105,5 +106,5 @@ export function classify(text: string): Intent {
   else if (STATIC.test(lower) || text.trim().length < 16) kind = 'static'
   else kind = 'unknown'
 
-  return { kind, hashes, addresses, malformed, network, activity, addressActivity, tokenActivity, contractMetadata, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
+  return { kind, hashes, addresses, malformed, network, activity, addressActivity, tokenActivity, tokenMetadata, contractMetadata, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
 }
