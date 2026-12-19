@@ -2,7 +2,7 @@ import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
 import type { ApiStatus } from '../src/lib/qms-types.js'
 import { GEMINI_MODEL, chatBodySchema, chatStream, geminiConfigured } from './chat.js'
 import { log } from './metrics.js'
-import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders } from './explorer.js'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory } from './explorer.js'
 import { MAX_BLOCKS, MIN_BLOCKS, getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
 import { PROD, acquireChatSlot, checkRate, clientKey, originPolicy, readJsonBody, type Bucket } from './protect.js'
 
@@ -66,7 +66,7 @@ function route(path: string): (Route & { name: string; param?: string }) | null 
   if (path === '/blocks') return { name: 'blocks', bucket: 'read', methods: ['GET'] }
   if (path === '/finality') return { name: 'finality', bucket: 'read', methods: ['GET'] }
   if (path.startsWith('/block/')) return { name: 'block', bucket: 'lookup', methods: ['GET'], param: path.slice(7) }
-  if (path === '/ecosystem') return { name: 'ecosystem', bucket: 'read', methods: ['GET'] }
+  if (path === '/tokens') return { name: 'tokens', bucket: 'lookup', methods: ['GET'] }\n  if (path === '/ecosystem') return { name: 'ecosystem', bucket: 'read', methods: ['GET'] }
   if (path === '/chat') return { name: 'chat', bucket: 'chat', methods: ['POST'] }
   if (path.startsWith('/wallet/')) return { name: 'wallet', bucket: 'lookup', methods: ['GET'], param: path.slice(8) }
   if (path.startsWith('/address/')) return { name: 'address', bucket: 'lookup', methods: ['GET'], param: path.slice(9) }
