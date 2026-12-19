@@ -58,7 +58,8 @@ export function AssistantView() {
     void send(text)
     setText('')
   }
-  const direct = mode === 'direct' || (apiStatus && !apiStatus.geminiConfigured)
+  const direct = mode === 'direct' || (mode === null && apiStatus !== null && !apiStatus.geminiConfigured)
+  const rpcMode = mode === 'rpc'
 
   return (
     <div className="card flex h-[calc(100dvh-290px)] min-h-[440px] flex-col overflow-hidden md:h-[calc(100dvh-246px)] lg:h-[calc(100dvh-210px)] lg:min-h-[520px]">
@@ -68,7 +69,7 @@ export function AssistantView() {
           <p className="text-xs text-mute">Read-only. Live answers come from QMS Testnet RPC tools.</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className={direct ? 'chip bg-amber-400/15 text-amber-200' : 'chip-mint'}>{direct ? 'Direct mode' : (apiStatus?.model ?? 'Gemini')}</span>
+          <span className={direct ? 'chip bg-amber-400/15 text-amber-200' : 'chip-mint'}>{rpcMode ? 'Live RPC' : direct ? 'Direct mode' : (apiStatus?.model ?? 'Gemini')}</span>
           <button onClick={clear} disabled={busy || messages.length === 0} aria-label="Clear conversation" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.06] text-mute transition hover:text-white disabled:opacity-40">
             <Trash2 size={15} />
           </button>
