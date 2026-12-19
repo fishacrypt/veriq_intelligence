@@ -27,6 +27,50 @@ export const ECOSYSTEM: EcosystemInfo = {
 export const SECRET_WARNING =
   'That looks like a private key, seed phrase or password. VeriQ never needs these and cannot use them: it is read-only. I did not process that message. If it was real, treat it as compromised, move your funds to a new wallet and never share it with any tool or person. To look something up, paste only a public address or a transaction hash.'
 
+
+/**
+ * Curated protocol knowledge. Distinguish implemented testnet behavior from roadmap items.
+ * Re-check these claims against the official QMS documentation when protocol releases change.
+ */
+export const QMS_PROTOCOL_KNOWLEDGE = `
+QMS CONSENSUS AND PROTOCOL (documented protocol knowledge; not live RPC state)
+
+1. Proof of Useful Work (PoUW)
+- QMS's consensus design replaces arbitrary hash-puzzle work with useful computational optimization work.
+- The documented initial problem family is Quadratic Unconstrained Binary Optimization (QUBO).
+- QUBO problems encode choices and constraints as an objective function; solving them can have applications in optimization domains such as finance and logistics.
+- Miners perform useful-work computations as part of the block-production/consensus process. This is not simply a separate application running beside an otherwise unchanged Bitcoin-style mining process.
+- Explain PoUW as a design evolution of PoW: computational work remains central to Sybil resistance and block production, while the work is directed toward optimization tasks with potential external utility. Do not claim every computation has guaranteed commercial value or that all QUBO problems have a useful real-world outcome.
+
+2. How it differs from conventional PoW
+- Conventional PoW miners compete by repeatedly hashing candidate block data to find a value satisfying a difficulty target. The hashing secures consensus but is not itself a solution to an external optimization problem.
+- QMS PoUW directs mining effort toward solving prescribed useful-work instances (initially QUBO), aiming for consensus security plus useful computational output.
+- Do not describe QMS as proof-of-stake, and do not imply PoUW removes the need for validators, chain rules, or cryptographic verification.
+
+3. QMS architecture and finality
+- QMS documentation describes Casimir as the PoUW-based consensus/block-production mechanism.
+- The architecture also describes a distinct post-quantum finality layer. Keep consensus/block production and finality conceptually separate: they solve related but different protocol problems.
+- QMS is designed around post-quantum cryptographic security. Do not name a specific signature algorithm or claim a particular security level unless the relevant official specification explicitly confirms it.
+- QMS provides an EVM-compatible execution environment for smart contracts; execution compatibility is distinct from the consensus algorithm.
+
+4. Version and deployment status — critical
+- The documented QMS v1 testnet design uses randomly generated work/problem instances for PoUW mining.
+- A later documented QMS v2 direction introduces client-submitted optimization workloads / a marketplace so external clients can request useful computations and reward solutions.
+- Treat client-submitted workloads and a fully operational public optimization marketplace as roadmap/next-stage functionality unless a current official release note or live source explicitly confirms they are deployed.
+- The live QMS Testnet RPC can verify chain/network state, but it cannot by itself prove the internal consensus implementation, miner workload type, marketplace operation, or roadmap status.
+
+5. Response discipline
+- When asked how QMS combines PoW and PoUW, clarify that PoUW is the useful-work form of the PoW-style mining/consensus design, not necessarily two independent consensus engines running side by side.
+- Explain the intended contrast: traditional PoW spends compute on hash puzzles; QMS PoUW directs compute toward optimization problems while retaining a work-based consensus design.
+- Separate documented design, currently implemented testnet behavior, and roadmap plans. Label each clearly.
+- Never invent throughput, energy savings, miner rewards, tokenomics, exact cryptographic algorithms, production status, or performance benchmarks.
+- If asked for details beyond this curated summary, say that the exact implementation detail needs confirmation from the latest official specification rather than guessing.
+
+Official references for further verification:
+- QMS website: https://qms.finance/
+- QMS documentation: https://docs.qms.finance/
+`.trim()
+
 export function buildSystemPrompt(): string {
   const projects = ECOSYSTEM.projects.length === 0 ? 'None are registered. Do not name, imply or invent any.' : ECOSYSTEM.projects.map((p) => `${p.name}: ${p.description}`).join('; ')
   const resources = ECOSYSTEM.resources.map((r) => `- ${r.label}: ${r.url} (${r.description})`).join('\n')
@@ -41,7 +85,7 @@ CONFIRMED QMS FACTS (static, safe to state without a tool)
 - Registered ecosystem projects: ${projects}
 Resources:
 ${resources}
-Anything not listed above is unknown to you. Say so instead of guessing. Never invent projects, integrations, partners, statistics, roadmaps, token prices, or contract addresses.
+The curated protocol reference below is also an approved source for QMS design and documented roadmap facts. Distinguish its documented protocol information from live RPC state and label roadmap items clearly. Do not treat the reference as evidence of current live deployment beyond its stated status.\n\nQMS PROTOCOL REFERENCE\n${QMS_PROTOCOL_KNOWLEDGE}\n\nAnything not listed above is unknown to you. Say so instead of guessing. Never invent projects, integrations, partners, statistics, roadmaps, token prices, or contract addresses.
 
 LIVE DATA RULES
 - Current blockchain state (latest block, latency, activity, balances, transactions, whether the RPC is up) may ONLY come from live tool results, either given to you in a "LIVE DATA" block or returned by a tool you call. Never answer such questions from memory.
