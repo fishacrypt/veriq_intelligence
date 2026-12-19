@@ -168,7 +168,7 @@ export async function getTokenHolders(input: string, cursor?: string) {
 
 /** Search the explorer-indexed ERC-20 token directory. This is not a canonical QMS protocol registry. */
 export async function searchTokenDirectory(input: string) {
-  const query = input.trim().replace(/\\s+/g, ' ').slice(0, 80)
+  const query = input.trim().replace(/\s+/g, ' ').slice(0, 80)
   const checkedAt = now()
   if (query.length < 2) return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, errorKind: 'invalid-input' as const, error: 'Enter at least two characters to search token names or symbols.' }
   try {
