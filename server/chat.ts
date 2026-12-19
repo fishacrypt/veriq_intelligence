@@ -2,10 +2,10 @@ import { google } from '@ai-sdk/google'
 import { stepCountIs, streamText } from 'ai'
 import { z } from 'zod'
 import { ECOSYSTEM, QMS_FACTS, SECRET_WARNING, buildSystemPrompt } from '../src/lib/qms-knowledge.js'
-import type { ChatEvent, NetworkStatus, RecentBlocks, TransactionInfo, WalletInfo } from '../src/lib/qms-types.js'
+import type { BlockInfo, ChatEvent, FinalityStatus, NetworkStatus, RecentBlocks, TransactionInfo, WalletInfo } from '../src/lib/qms-types.js'
 import { classify, detectSecret, type Intent } from './intent.js'
 import { log } from './metrics.js'
-import { getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
+import { getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
 import { veriqTools } from './tools.js'
 
 export const GEMINI_MODEL = process.env.VERIQ_MODEL || 'gemini-3.8-flash'
@@ -50,7 +50,9 @@ interface LiveResult {
 
 async function gatherLive(intent: Intent, emit: Emit): Promise<LiveResult[]> {
   const jobs: { name: string; input: unknown; run: () => Promise<unknown> }[] = []
-  for (const hash of intent.hashes) jobs.push({ name: 'getTransaction', input: { hash }, run: () => getTransactionInfo(hash) })
+  for (const hash of intent.hashes) if (hash !== intent.blockIdentifier) jobs.push({ name: 'getTransaction', input: { hash }, run: () => getTransactionInfo(hash) })
+  if (intent.blockIdentifier) jobs.push({ name: 'getBlockInfo', input: { identifier: intent.blockIdentifier }, run: () => getBlockInfo(intent.blockIdentifier!) })
+  if (intent.finality) jobs.push({ name: 'getFinalityStatus', input: {}, run: () => getFinalityStatus() })
   for (const address of intent.addresses) jobs.push({ name: 'getWalletInfo', input: { address }, run: () => getWalletInfo(address) })
   if (intent.network) jobs.push({ name: 'getNetworkStatus', input: {}, run: () => getNetworkStatus() })
   if (intent.activity) jobs.push({ name: 'getRecentBlocks', input: { count: intent.blockCount }, run: () => getRecentBlocks(intent.blockCount) })
@@ -238,6 +240,17 @@ function describe(r: LiveResult): string {
     const w = r.output as WalletInfo
     if (!w.ok) return `Wallet lookup failed (${w.errorKind ?? 'error'}): ${w.error}`
     return `${w.address} is ${w.kind === 'contract' ? 'a contract' : 'an externally owned account'} holding ${w.balance} QMS, with ${w.transactionCount} outgoing transactions.\n${w.explorerUrl}`
+  }
+  if (r.name === 'getFinalityStatus') {
+    const f = r.output as FinalityStatus
+    if (!f.ok) return `QMS finality status could not be retrieved: ${f.error}`
+    return `QMS Testnet finality (live RPC): latest block ${f.latestBlock}, safe block ${f.safeBlock}, finalized block ${f.finalizedBlock}. The latest block is ${f.blocksUntilFinality} blocks above the finalized tip.`
+  }
+  if (r.name === 'getBlockInfo') {
+    const b = r.output as BlockInfo
+    if (!b.ok) return `Block lookup failed: ${b.error}`
+    if (!b.found) return `No block was found for that identifier.`
+    return `Block ${b.number}: ${b.txCount} transactions, timestamp ${b.timestamp}, gas used ${b.gasUsed} of ${b.gasLimit}. Finality: ${b.finality}${b.finalizedBlock !== undefined ? ` (latest finalized block: ${b.finalizedBlock})` : ''}. ${b.explorerUrl}`
   }
   if (r.name === 'getNetworkStatus') {
     const s = r.output as NetworkStatus
