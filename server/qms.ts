@@ -176,7 +176,7 @@ export const getFinalityStatus = (): Promise<FinalityStatus> =>
 
 export async function getBlockInfo(identifier: string): Promise<BlockInfo> {
   const value = typeof identifier === 'string' ? identifier.trim() : ''
-  const isNumber = /^\\d{1,16}$/.test(value)
+  const isNumber = /^\d{1,16}$/.test(value)
   const isBlockHash = isHash(value)
   if (!isNumber && !isBlockHash) {
     return { ok: false, errorKind: 'invalid-input', checkedAt: now(), error: 'Provide a block number or a 0x-prefixed 32-byte block hash.' }
