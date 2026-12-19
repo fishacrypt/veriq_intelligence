@@ -107,7 +107,7 @@ export function classify(text: string): Intent {
 
   const hasIds = hashes.length > 0 || addresses.length > 0
   let kind: Intent['kind']
-  if (hasIds || network) kind = 'live'
+  if (hasIds || network || tokenDirectory) kind = 'live'
   else if (STATIC.test(lower) || text.trim().length < 16) kind = 'static'
   else kind = 'unknown'
 
