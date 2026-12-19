@@ -90,7 +90,9 @@ export function classify(text: string): Intent {
   const activity = ACTIVITY.test(lower)
   const addressActivity = /\b(address|account|wallet)\b/.test(lower) && /\b(activity|history|transactions?|transfers?|doing|interactions?)\b/.test(lower)
   const tokenActivity = /\b(token|erc.?20)\b/.test(lower) && /\b(transfers?|activity|history)\b/.test(lower)
-  const tokenMetadata = /\b(token|erc.?20)\b/.test(lower) && /\b(metadata|profile|details|supply|decimals|symbol|holders?)\b/.test(lower) && addresses.length > 0
+  const tokenMetadata = /\b(token|erc.?20)\b/.test(lower) && /\b(metadata|profile|details|supply|decimals|symbol)\b/.test(lower) && addresses.length > 0
+  const tokenHolders = /\b(token|erc.?20|holder|holders|distribution|concentration|whale)\b/.test(lower) && /\b(holder|holders|distribution|concentration|whale|top|largest)\b/.test(lower) && addresses.length > 0
+  const tokenDirectory = /\b(token|erc.?20|tokens)\b/.test(lower) && /\b(search|find|discover|list|directory|catalogue|catalog)\b/.test(lower) && addresses.length === 0
   const contractMetadata = /\b(contract|verified|source code|compiler|abi)\b/.test(lower) && addresses.length > 0
   // Explanatory questions about protocol concepts (e.g. "Explain how QMS combines
   // PoUW with post-quantum finality") must reach Gemini, not be mistaken for a
