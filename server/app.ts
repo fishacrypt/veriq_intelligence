@@ -66,7 +66,8 @@ function route(path: string): (Route & { name: string; param?: string }) | null 
   if (path === '/blocks') return { name: 'blocks', bucket: 'read', methods: ['GET'] }
   if (path === '/finality') return { name: 'finality', bucket: 'read', methods: ['GET'] }
   if (path.startsWith('/block/')) return { name: 'block', bucket: 'lookup', methods: ['GET'], param: path.slice(7) }
-  if (path === '/tokens') return { name: 'tokens', bucket: 'lookup', methods: ['GET'] }\n  if (path === '/ecosystem') return { name: 'ecosystem', bucket: 'read', methods: ['GET'] }
+  if (path === '/tokens') return { name: 'tokens', bucket: 'lookup', methods: ['GET'] }
+  if (path === '/ecosystem') return { name: 'ecosystem', bucket: 'read', methods: ['GET'] }
   if (path === '/chat') return { name: 'chat', bucket: 'chat', methods: ['POST'] }
   if (path.startsWith('/wallet/')) return { name: 'wallet', bucket: 'lookup', methods: ['GET'], param: path.slice(8) }
   if (path.startsWith('/address/')) return { name: 'address', bucket: 'lookup', methods: ['GET'], param: path.slice(9) }
@@ -136,6 +137,11 @@ export async function handle(req: Request, ctx: RequestContext = {}): Promise<Re
       case 'ecosystem':
         res = respond(ECOSYSTEM, 200)
         break
+      case 'tokens': {
+        const query = url.searchParams.get('q') ?? ''
+        res = respond(await searchTokenDirectory(query), 200)
+        break
+      }
       case 'finality':
         res = respond(await getFinalityStatus(), 200)
         break
