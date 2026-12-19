@@ -142,3 +142,25 @@ export async function getTokenMetadata(input: string) {
     return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, address, errorKind: 'explorer-error' as const, error: e instanceof Error ? e.message : 'Token metadata lookup failed.' }
   }
 }
+
+/** Top token holders from QMSScan's indexed holder table; this is not a live RPC enumeration. */
+export async function getTokenHolders(input: string, cursor?: string) {
+  const address = validAddress(input)
+  const checkedAt = now()
+  if (!address) return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, errorKind: 'invalid-input' as const, error: 'Provide a valid QMS token contract address.' }
+  try {
+    const params = parseCursor(cursor)
+    const query = params ? `?${new URLSearchParams(params)}` : ''
+    const data = await getJson(`/tokens/${address}/holders${query}`)
+    const items = (Array.isArray(data.items) ? data.items : []).slice(0, 50).map((holder: any) => ({
+      address: holder.address?.hash ?? holder.address_hash?.hash ?? holder.address_hash ?? null,
+      name: holder.address?.name ?? null,
+      isContract: holder.address?.is_contract ?? null,
+      isVerified: holder.address?.is_verified ?? null,
+      rawBalance: holder.value ?? null,
+    }))
+    return { ok: true, checkedAt, source: 'QMSScan indexed explorer' as const, address, items, nextPage: encodeCursor(data.next_page_params) }
+  } catch (e) {
+    return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, address, errorKind: 'explorer-error' as const, error: e instanceof Error ? e.message : 'Token holder lookup failed.' }
+  }
+}
