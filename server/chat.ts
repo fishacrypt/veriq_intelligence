@@ -246,7 +246,8 @@ async function runGemini(messages: Msg[], intent: Intent, emit: Emit, signal: Ab
 // ---------------------------------------------------------------------------------------------
 // Direct path (no Gemini key): templated from the same live data
 // ---------------------------------------------------------------------------------------------
-const DIRECT_NOTE = 'Gemini is not configured on this server, so I am answering directly from live QMS RPC data without the language model.\n\n'
+const DIRECT_NOTE = 'Gemini is not configured on this server, so I am answering directly from verified QMS data.\n\n'
+const LIVE_NOTE = 'Live result — read directly from the QMS Testnet RPC. The values below are authoritative RPC results; no language-model estimate is used.\n\n'
 
 function describe(r: LiveResult): string {
   if (r.name === 'getTransactionInfo' || r.name === 'getTransaction') {
@@ -319,7 +320,7 @@ async function runDirect(intent: Intent, emit: Emit, question: string) {
     live = await gatherLive(intent, emit)
     const body = live.map(describe).filter(Boolean).join('\n\n')
     const explanation = explainFinalityQuestion(question)
-    emit({ type: 'text', text: DIRECT_NOTE + body + (explanation ? `\n\n${explanation}` : '') + (intent.malformed.length ? '\n\nSome 0x text in your message is not a valid address or transaction hash, so I did not look it up.' : '') })
+    emit({ type: 'text', text: LIVE_NOTE + body + (explanation ? `\n\n${explanation}` : '') + (intent.malformed.length ? '\n\nSome 0x text in your message is not a valid address or transaction hash, so I did not look it up.' : '') })
   } else {
     emit({ type: 'tool-call', id: 'd1', name: 'getEcosystem', input: {} })
     emit({ type: 'tool-result', id: 'd1', name: 'getEcosystem', output: ECOSYSTEM })
@@ -366,6 +367,11 @@ export function chatStream(rawMessages: Msg[], signal: AbortSignal, onClose?: ()
           emit({ type: 'meta', mode: 'direct' })
           emit({ type: 'text', text: instantAnswer })
           log('chat', { mode: 'verified-static', intent: intent.kind, totalMs: 0, ok: true })
+        } else if (intent.kind === 'live') {
+          // Never let Gemini invent, omit, or contradict live RPC facts. The same read-only RPC
+          // functions back the API endpoints and Gemini tools; live questions are rendered from
+          // their structured results directly. Gemini remains available for conceptual questions.
+          await runDirect(intent, emit, last)
         } else if (geminiConfigured()) await runGemini(messages, intent, emit, signal)
         else await runDirect(intent, emit, last)
       } catch (e) {
