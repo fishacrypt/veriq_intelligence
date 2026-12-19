@@ -6,7 +6,7 @@ import type { BlockInfo, ChatEvent, FinalityStatus, NetworkStatus, RecentBlocks,
 import { classify, detectSecret, type Intent } from './intent.js'
 import { log } from './metrics.js'
 import { getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
-import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders } from './explorer.js'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory } from './explorer.js'
 import { veriqTools } from './tools.js'
 
 export const GEMINI_MODEL = process.env.VERIQ_MODEL || 'gemini-3.8-flash'
@@ -49,12 +49,12 @@ interface LiveResult {
   output: unknown
 }
 
-async function gatherLive(intent: Intent, emit: Emit): Promise<LiveResult[]> {
+async function gatherLive(intent: Intent, emit: Emit, latestUserText: string): Promise<LiveResult[]> {
   const jobs: { name: string; input: unknown; run: () => Promise<unknown> }[] = []
   for (const hash of intent.hashes) if (hash !== intent.blockIdentifier) jobs.push({ name: 'getTransaction', input: { hash }, run: () => getTransactionInfo(hash) })
   if (intent.blockIdentifier) jobs.push({ name: 'getBlockInfo', input: { identifier: intent.blockIdentifier }, run: () => getBlockInfo(intent.blockIdentifier!) })
   if (intent.finality) jobs.push({ name: 'getFinalityStatus', input: {}, run: () => getFinalityStatus() })
-  for (const address of intent.addresses) {
+  if (intent.tokenDirectory) {\n    const match = latestUserText.match(/\\b(?:search|find|discover|list)\\s+(?:for\\s+)?(?:the\\s+)?(?:erc.?20\\s+)?tokens?\\s+(?:named\\s+|called\\s+)?(.{2,80})$/i)\n    if (match) jobs.push({ name: 'searchTokenDirectory', input: { query: match[1].trim() }, run: () => searchTokenDirectory(match[1].trim()) })\n  }\n  for (const address of intent.addresses) {
     jobs.push({ name: 'getWalletInfo', input: { address }, run: () => getWalletInfo(address) })
     if (intent.addressActivity) jobs.push({ name: 'getAddressActivity', input: { address }, run: () => getAddressActivity(address) })
     if (intent.tokenActivity) jobs.push({ name: 'getAddressTokenTransfers', input: { address }, run: () => getAddressTokenTransfers(address) })
@@ -111,7 +111,7 @@ Make sure your wallet is connected to QMS Testnet (chain ID ${QMS_FACTS.chainId}
 async function runGemini(messages: Msg[], intent: Intent, emit: Emit, signal: AbortSignal) {
   const t0 = performance.now()
   let live: LiveResult[] = []
-  if (intent.kind === 'live') live = await gatherLive(intent, emit)
+  if (intent.kind === 'live') live = await gatherLive(intent, emit, messages[messages.length - 1].content)
   const tLive = performance.now()
 
   // Retry with a lighter stable model only when the primary model fails before producing text.
