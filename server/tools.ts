@@ -52,7 +52,8 @@ export const veriqTools = {
     description: 'Look up verified smart-contract metadata on QMSScan for a public QMS address. Use alongside direct RPC contract detection.',
     inputSchema: z.object({ address: z.string() }),
     execute: async ({ address }) => getContractMetadata(address),
-  }),\n  getTransaction: tool({
+  }),
+  getTransaction: tool({
     description: 'Inspect a QMS Testnet transaction by its public hash: status, sender, recipient, value, block, gas and fee.',
     inputSchema: z.object({ hash: z.string().describe('0x-prefixed 32-byte transaction hash copied from the user message') }),
     execute: async ({ hash }) => getTransactionInfo(hash),
