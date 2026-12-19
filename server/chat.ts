@@ -250,7 +250,7 @@ function describe(r: LiveResult): string {
     const b = r.output as BlockInfo
     if (!b.ok) return `Block lookup failed: ${b.error}`
     if (!b.found) return `No block was found for that identifier.`
-    return `Block ${b.number}: ${b.txCount} transactions, timestamp ${b.timestamp}, gas used ${b.gasUsed} of ${b.gasLimit}. Finality: ${b.finality}${b.finalizedBlock !== undefined ? ` (latest finalized block: ${b.finalizedBlock})` : ''}. ${b.explorerUrl}`
+    return `Block ${b.number}: hash ${b.hash ?? 'not returned by RPC'}, ${b.txCount} transactions, timestamp ${b.timestamp}, gas used ${b.gasUsed} of ${b.gasLimit}. Finality: ${b.finality}${b.finalizedBlock !== undefined ? ` (latest finalized block: ${b.finalizedBlock})` : ''}. ${b.explorerUrl}`
   }
   if (r.name === 'getNetworkStatus') {
     const s = r.output as NetworkStatus
@@ -266,14 +266,36 @@ function describe(r: LiveResult): string {
   return ''
 }
 
-async function runDirect(intent: Intent, emit: Emit) {
+function explainFinalityQuestion(question: string): string {
+  const q = question.toLowerCase()
+  const asksExecutionFinality =
+    /\\b(transaction|receipt|execution|executed|succeed|success|successful)\\b/.test(q) &&
+    /\\b(unfinalized|not finalized|finality|finalized|finalisation|finalization)\\b/.test(q)
+
+  if (asksExecutionFinality) {
+    return [
+      'A transaction can execute successfully while its block is still unfinalized.',
+      'The EVM executes a transaction when it is included in a block. Its receipt reports the execution outcome: status "success" means execution completed successfully; status "reverted" means execution failed and its state changes were reverted.',
+      'Block finality is separate. A successful receipt can belong to a block above the latest finalized block, so execution success does not by itself mean the block is finalized. VeriQ compares the containing block number with the finalized height returned by QMS RPC. A block above that height is unfinalized; once certified by the finality layer, it is finalized.',
+      'In short: receipt status answers "Did execution succeed?"; finality answers "Has the containing block been finalized?" Verify both independently.'
+    ].join('\\n\\n')
+  }
+
+  if (/\\b(finality|finalized|unfinalized|safe block)\\b/.test(q)) {
+    return 'The latest block is the current chain head. The safe and finalized heights are the values returned by QMS RPC for those respective tags. VeriQ classifies a block as finalized only when its height is at or below the returned finalized height; a higher block is unfinalized. The difference is a block-height gap, not a time estimate.'
+  }
+  return ''
+}
+
+async function runDirect(intent: Intent, emit: Emit, question: string) {
   emit({ type: 'meta', mode: 'direct' })
   const t0 = performance.now()
   let live: LiveResult[] = []
   if (intent.kind === 'live') {
     live = await gatherLive(intent, emit)
     const body = live.map(describe).filter(Boolean).join('\n\n')
-    emit({ type: 'text', text: DIRECT_NOTE + body + (intent.malformed.length ? '\n\nSome 0x text in your message is not a valid address or transaction hash, so I did not look it up.' : '') })
+    const explanation = explainFinalityQuestion(question)
+    emit({ type: 'text', text: DIRECT_NOTE + body + (explanation ? `\n\n${explanation}` : '') + (intent.malformed.length ? '\n\nSome 0x text in your message is not a valid address or transaction hash, so I did not look it up.' : '') })
   } else {
     emit({ type: 'tool-call', id: 'd1', name: 'getEcosystem', input: {} })
     emit({ type: 'tool-result', id: 'd1', name: 'getEcosystem', output: ECOSYSTEM })
@@ -321,7 +343,7 @@ export function chatStream(rawMessages: Msg[], signal: AbortSignal, onClose?: ()
           emit({ type: 'text', text: instantAnswer })
           log('chat', { mode: 'verified-static', intent: intent.kind, totalMs: 0, ok: true })
         } else if (geminiConfigured()) await runGemini(messages, intent, emit, signal)
-        else await runDirect(intent, emit)
+        else await runDirect(intent, emit, last)
       } catch (e) {
         emit({ type: 'error', message: safeError(e) })
       } finally {
