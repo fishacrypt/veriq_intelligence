@@ -55,8 +55,8 @@ async function gatherLive(intent: Intent, emit: Emit, latestUserText: string): P
   if (intent.blockIdentifier) jobs.push({ name: 'getBlockInfo', input: { identifier: intent.blockIdentifier }, run: () => getBlockInfo(intent.blockIdentifier!) })
   if (intent.finality) jobs.push({ name: 'getFinalityStatus', input: {}, run: () => getFinalityStatus() })
   if (intent.contractDirectory) {
-    const queryMatch = latestUserText.match(/\\b(?:for|named|called)\\s+[\"']?([a-z0-9][a-z0-9._-]{1,79})/i)
-    const fallbackMatch = latestUserText.match(/\\b(?:search|find|discover|list)\\b.*?\\b(?:contracts?|verified)\\b\\s+[\"']?([a-z0-9][a-z0-9._-]{1,79})/i)
+    const queryMatch = latestUserText.match(/\b(?:for|named|called)\s+[\"']?([a-z0-9][a-z0-9._-]{1,79})/i)
+    const fallbackMatch = latestUserText.match(/\b(?:search|find|discover|list)\b.*?\b(?:contracts?|verified)\b\s+[\"']?([a-z0-9][a-z0-9._-]{1,79})/i)
     const query = (queryMatch?.[1] ?? fallbackMatch?.[1])?.trim()
     if (query) jobs.push({ name: 'searchVerifiedContracts', input: { query }, run: () => searchVerifiedContracts(query) })
   }
@@ -303,7 +303,7 @@ function describe(r: LiveResult): string {
     if (!data.ok) return `Verified contract search failed: ${data.error ?? 'unknown error'}`
     if (!data.items?.length) return `QMSScan returned no verified contract matches for "${data.query}". This does not prove no such contract exists.`
     const rows = data.items.slice(0, 20).map((x: any) => `- ${x.name ?? 'Name unavailable'} | ${x.address ?? 'address unavailable'} | compiler ${x.compilerVersion ?? 'unavailable'} | verified ${x.verifiedAt ?? 'date unavailable'} | tags ${x.publicTags?.map((t: any) => t.displayName ?? t.label).filter(Boolean).join(', ') || 'none reported'} | ${x.explorerUrl ?? ''}`)
-    return `QMSScan indexed verified-contract results for "${data.query}":\\n${rows.join('\\n')}${data.nextPage ? '\\nMore results are available using the returned cursor.' : ''} These are explorer-indexed verified contracts, not a canonical QMS project or DeFi protocol registry.`
+    return `QMSScan indexed verified-contract results for "${data.query}":\n${rows.join('\n')}${data.nextPage ? '\nMore results are available using the returned cursor.' : ''} These are explorer-indexed verified contracts, not a canonical QMS project or DeFi protocol registry.`
   }
   if (r.name === 'searchTokenDirectory') {
     const data = r.output as { ok: boolean; query?: string; items?: any[]; error?: string }
