@@ -1,7 +1,7 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
-import { MAX_BLOCKS, MIN_BLOCKS, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
+import { MAX_BLOCKS, MIN_BLOCKS, getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
 
 /**
  * Read-only tools exposed to the model. Every tool reads the real QMS RPC; none can sign or send.
@@ -21,6 +21,16 @@ export const veriqTools = {
       count: z.number().int().min(MIN_BLOCKS).max(MAX_BLOCKS).default(10).describe('How many recent blocks to read'),
     }),
     execute: async ({ count }) => getRecentBlocks(count),
+  }),
+  getFinalityStatus: tool({
+    description: 'Read live QMS Testnet latest, safe and finalized block heights using the RPC block tags. Do not infer finality from confirmation counts.',
+    inputSchema: z.object({}),
+    execute: async () => getFinalityStatus(),
+  }),
+  getBlockInfo: tool({
+    description: 'Inspect a QMS Testnet block by its decimal block number or 0x-prefixed block hash, including whether it is at or below the RPC finalized block.',
+    inputSchema: z.object({ identifier: z.string() }),
+    execute: async ({ identifier }) => getBlockInfo(identifier),
   }),
   getWalletInfo: tool({
     description: 'Look up a PUBLIC wallet address on QMS Testnet: QMS balance, transaction count and whether it is a contract.',
