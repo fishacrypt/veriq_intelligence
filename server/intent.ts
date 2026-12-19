@@ -49,7 +49,6 @@ const ACTIVITY = /(activity|busy|throughput|\btps\b|transactions? per|tx per|gas
 const LATENCY = /\b(latency|ping)\b/
 const FINALITY = /\b(finality|finalized|finalization|safe block|unfinalized)\b/
 const BLOCK_LOOKUP = /\b(?:block|height)\s*(?:#|number\s*)?(\d{1,16})\b/i
-const BLOCK_HASH = /\b(0x[a-fA-F0-9]{64})\b/i
 
 const STATIC = new RegExp(
   [
@@ -70,7 +69,10 @@ const STATIC = new RegExp(
 
 export function classify(text: string): Intent {
   const lower = text.toLowerCase()
-  const blockHashMatch = /\bblock\b/i.test(text) ? text.match(BLOCK_HASH) : null
+  // A transaction hash must not become a block hash merely because the question also says
+  // “block number” or “block finality”. Only classify it as a block hash when the identifier
+  // is explicitly attached to the word block (e.g. “block hash 0x…” or “block 0x…”).
+  const blockHashMatch = text.match(/\\bblock(?:\\s+(?:hash|id|identifier)|\\s+by\\s+hash)?\\s*(?:#|:|=)?\\s*(0x[a-fA-F0-9]{64})\\b/i)
   const blockHash = blockHashMatch?.[1]?.toLowerCase()
   const hashes = uniq((text.match(HASH_RE) ?? []).filter((hash) => hash.toLowerCase() !== blockHash))
   const addresses = uniq(text.match(ADDR_RE) ?? [])
