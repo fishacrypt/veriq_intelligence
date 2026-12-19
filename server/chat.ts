@@ -313,7 +313,7 @@ function explainFinalityQuestion(question: string): string {
 }
 
 async function runDirect(intent: Intent, emit: Emit, question: string) {
-  emit({ type: 'meta', mode: 'direct' })
+  emit({ type: 'meta', mode: intent.kind === 'live' ? 'rpc' : 'direct' })
   const t0 = performance.now()
   let live: LiveResult[] = []
   if (intent.kind === 'live') {
