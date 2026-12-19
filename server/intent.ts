@@ -111,5 +111,5 @@ export function classify(text: string): Intent {
   else if (STATIC.test(lower) || text.trim().length < 16) kind = 'static'
   else kind = 'unknown'
 
-  return { kind, hashes, addresses, malformed, network, activity, addressActivity, tokenActivity, tokenMetadata, tokenHolders, contractMetadata, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
+  return { kind, hashes, addresses, malformed, network, activity, addressActivity, tokenActivity, tokenMetadata, tokenHolders, tokenDirectory, contractMetadata, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
 }
