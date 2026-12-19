@@ -234,7 +234,7 @@ function describe(r: LiveResult): string {
     if (!t.ok) return `Transaction lookup failed (${t.errorKind ?? 'error'}): ${t.error}`
     if (!t.found) return `No transaction with that hash exists on QMS Testnet. ${t.explorerUrl}`
     const where = t.status === 'pending' ? 'It is pending and not yet in a block' : t.blockNumber !== undefined ? `It is in block ${t.blockNumber}` : 'Its block could not be read'
-    return `Transaction status: ${t.status}. ${t.kind?.replace(/-/g, ' ')} from ${t.from} to ${t.to ?? 'a new contract'}, value ${t.value} QMS. ${where}${t.fee ? `, fee ${t.fee} QMS` : ''}.\n${t.explorerUrl}`
+    return `Transaction execution: ${t.status}. ${t.kind?.replace(/-/g, ' ')} from ${t.from} to ${t.to ?? 'a new contract'}, value ${t.value} QMS. ${where}${t.finality ? `. Block finality: ${t.finality}${t.finalizedBlock !== undefined ? ` (latest finalized block ${t.finalizedBlock})` : ''}` : '. Block finality is unknown or not yet available'}${t.fee ? `, fee ${t.fee} QMS` : ''}.\n${t.explorerUrl}`
   }
   if (r.name === 'getWalletInfo') {
     const w = r.output as WalletInfo
