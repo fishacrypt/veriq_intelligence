@@ -38,6 +38,35 @@ export interface RecentBlocks {
   error?: string
 }
 
+export interface FinalityStatus {
+  ok: boolean
+  checkedAt: string
+  latestBlock?: number
+  safeBlock?: number
+  finalizedBlock?: number
+  blocksUntilFinality?: number
+  errorKind?: ErrorKind
+  error?: string
+}
+
+export interface BlockInfo {
+  ok: boolean
+  found?: boolean
+  number?: number
+  hash?: string
+  parentHash?: string
+  timestamp?: string
+  txCount?: number
+  gasUsed?: string
+  gasLimit?: string
+  finality?: 'finalized' | 'unfinalized' | 'unknown'
+  finalizedBlock?: number
+  explorerUrl?: string
+  checkedAt: string
+  errorKind?: ErrorKind
+  error?: string
+}
+
 export interface WalletInfo {
   ok: boolean
   address?: string
@@ -64,6 +93,8 @@ export interface TransactionInfo {
   value?: string
   blockNumber?: number
   blockTimestamp?: string
+  finality?: 'finalized' | 'unfinalized' | 'unknown'
+  finalizedBlock?: number
   gasUsed?: string
   gasPriceGwei?: string
   fee?: string
