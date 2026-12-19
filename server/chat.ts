@@ -244,7 +244,7 @@ function describe(r: LiveResult): string {
   if (r.name === 'getFinalityStatus') {
     const f = r.output as FinalityStatus
     if (!f.ok) return `QMS finality status could not be retrieved: ${f.error}`
-    return `QMS Testnet finality (live RPC): latest block ${f.latestBlock}, safe block ${f.safeBlock}, finalized block ${f.finalizedBlock}. The latest block is ${f.blocksUntilFinality} blocks above the finalized tip.`
+    return `QMS Testnet finality (live RPC): latest block ${f.latestBlock}, safe block ${f.safeBlock}, finalized block ${f.finalizedBlock}. The latest block is ${f.blocksUntilFinality} blocks above the finalized tip. The safe and finalized tags are reported exactly as returned by the RPC.`
   }
   if (r.name === 'getBlockInfo') {
     const b = r.output as BlockInfo
