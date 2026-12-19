@@ -1,5 +1,5 @@
 import { tool } from 'ai'
-import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders } from './explorer.js'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory } from './explorer.js'
 import { z } from 'zod'
 import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
 import { MAX_BLOCKS, MIN_BLOCKS, getBlockInfo, getContractLogs, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTokenBalance, getTransactionInfo, getWalletInfo, readContractFunction, decodeTransactionCall, decodeTransactionEvents } from './qms.js'
@@ -52,6 +52,11 @@ export const veriqTools = {
     description: 'Read indexed QMS token metadata: name, symbol, decimals, total supply and reported holder count. No market price.',
     inputSchema: z.object({ address: z.string() }),
     execute: async ({ address }) => getTokenMetadata(address),
+  }),
+  searchTokenDirectory: tool({
+    description: 'Search QMSScan indexed ERC-20 token directory by token name or symbol. This is an explorer catalogue, not an official list of DeFi protocols.',
+    inputSchema: z.object({ query: z.string().min(2).max(80) }),
+    execute: async ({ query }) => searchTokenDirectory(query),
   }),
   getTokenHolders: tool({
     description: 'Read the largest reported holders of a QMS token from QMSScan indexed holder data. This is not a complete on-chain proof of beneficial ownership; supports a pagination cursor.',
