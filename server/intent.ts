@@ -79,7 +79,7 @@ export function classify(text: string): Intent {
   const blockMatch = text.match(BLOCK_LOOKUP)
   const blockHashMatch = text.match(BLOCK_HASH)
   const blockIdentifier = blockMatch?.[1] ?? (blockHashMatch?.[1] ?? null)
-  const network = blockLive || netLive || activity || LATENCY.test(lower) || finality
+  const network = blockLive || netLive || activity || LATENCY.test(lower) || finality || blockIdentifier !== null
 
   const m = lower.match(/last\s+(\d{1,3})\s+blocks/)
   const blockCount = Math.min(50, Math.max(2, m ? Number(m[1]) : 10))
