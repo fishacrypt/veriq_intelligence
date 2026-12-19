@@ -47,6 +47,9 @@ const BLOCK_Q = /\bblocks?\b/
 const BLOCK_LIVE = /\b(latest|current|newest|last|recent|now|height|number|head|how many|which)\b/
 const ACTIVITY = /(activity|busy|throughput|\btps\b|transactions? per|tx per|gas used|recent blocks|last \d+ blocks|block time|how active|congest)/
 const LATENCY = /\b(latency|ping)\b/
+const FINALITY = /\b(finality|finalized|finalization|safe block|unfinalized)\b/
+const BLOCK_LOOKUP = /\b(?:block|height)\s*(?:#|number\s*)?(\d{1,16})\b/i
+const BLOCK_HASH = /\b(0x[a-fA-F0-9]{64})\b/i
 
 const STATIC = new RegExp(
   [
