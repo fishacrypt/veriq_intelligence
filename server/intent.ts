@@ -70,7 +70,7 @@ const STATIC = new RegExp(
 
 export function classify(text: string): Intent {
   const lower = text.toLowerCase()
-  const blockHashMatch = /\\bblock\\b/i.test(text) ? text.match(BLOCK_HASH) : null
+  const blockHashMatch = /\bblock\b/i.test(text) ? text.match(BLOCK_HASH) : null
   const blockHash = blockHashMatch?.[1]?.toLowerCase()
   const hashes = uniq((text.match(HASH_RE) ?? []).filter((hash) => hash.toLowerCase() !== blockHash))
   const addresses = uniq(text.match(ADDR_RE) ?? [])
