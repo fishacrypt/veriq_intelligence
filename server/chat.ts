@@ -279,9 +279,9 @@ function describe(r: LiveResult): string {
     return `${r.name === 'getAddressActivity' ? 'Indexed address transactions' : 'Indexed ERC-20 transfers'} for ${data.address} (QMSScan):\n${rows.join('\n')}${data.nextPage ? '\nMore results are available using the returned cursor.' : ''}`
   }
   if (r.name === 'getTokenMetadata') {
-    const d = r.output as { ok: boolean; address?: string; name?: string | null; symbol?: string | null; decimals?: number | null; totalSupply?: string | null; holdersCount?: number | string | null; explorerUrl?: string; error?: string }
+    const d = r.output as { ok: boolean; address?: string; name?: string | null; symbol?: string | null; decimals?: number | null; totalSupply?: string | null; holdersCount?: number | string | null; tokenType?: string | null; explorerUrl?: string; error?: string }
     if (!d.ok) return `Token profile lookup failed: ${d.error ?? 'unknown error'}`
-    return `QMSScan indexed token profile for ${d.address}: ${d.name ?? 'name unavailable'} (${d.symbol ?? 'symbol unavailable'}); decimals ${d.decimals ?? 'unavailable'}; total supply ${d.totalSupply ?? 'unavailable'}; reported holders ${d.holdersCount ?? 'unavailable'}. Market price is not supplied. ${d.explorerUrl ?? ''}`
+    return `QMSScan indexed token profile for ${d.address}: ${d.name ?? 'name unavailable'} (${d.symbol ?? 'symbol unavailable'}); decimals ${d.decimals ?? 'unavailable'}; total supply ${d.totalSupply ?? 'unavailable'}; token type ${d.tokenType ?? 'unavailable'}; reported holders ${d.holdersCount ?? 'unavailable'}. Market price is not supplied. ${d.explorerUrl ?? ''}`
   }
   if (r.name === 'getContractMetadata') {
     const data = r.output as { ok: boolean; address?: string; isVerified?: boolean; name?: string | null; compilerVersion?: string | null; abiAvailable?: boolean; explorerUrl?: string; error?: string }
