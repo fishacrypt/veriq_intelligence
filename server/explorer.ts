@@ -66,7 +66,7 @@ export async function getAddressActivity(input: string, cursor?: string): Promis
       value: amount(tx.value, 18),
       fee: tx.fee?.value != null ? amount(tx.fee.value, 18) : null,
       gasUsed: tx.gas_used ?? null,
-      blockNumber: tx.block ?? null,
+      blockNumber: tx.block_number ?? tx.blockNumber ?? tx.block?.height ?? (typeof tx.block === 'number' || typeof tx.block === 'string' ? tx.block : null),
       direction: tx.from?.hash?.toLowerCase() === address.toLowerCase() ? 'outgoing' : tx.to?.hash?.toLowerCase() === address.toLowerCase() ? 'incoming' : 'interaction',
       explorerUrl: tx.hash ? `${QMS_TESTNET.explorerUrl}/tx/${tx.hash}` : null,
     }))
@@ -88,6 +88,7 @@ export async function getAddressTokenTransfers(input: string, cursor?: string): 
       const token = entry.token ?? {}
       return {
         transactionHash: entry.tx_hash ?? entry.transaction_hash ?? entry.transaction?.hash ?? null,
+        blockNumber: entry.block_number ?? entry.blockNumber ?? null,
         timestamp: entry.timestamp ?? null,
         from: entry.from?.hash ?? null,
         to: entry.to?.hash ?? null,
