@@ -87,6 +87,7 @@ export function classify(text: string): Intent {
   // request for the current finality height. Explicit live-state verbs still win.
   const conceptual = /\b(explain|define|what is|what are|what does|how does|how do)\b/.test(lower) ||
     /\bhow\b.*\b(work|combine|differ|relate|function)\b/.test(lower)
+  const explicitLiveLookup = /\b(current|latest|right now|currently|at the moment|live|status|lookup|check|fetch|show|get|read|inspect)\b/.test(lower)
   const finality = FINALITY.test(lower) && !(conceptual && !explicitLiveLookup)
   const blockMatch = text.match(BLOCK_LOOKUP)
   const blockIdentifier = blockMatch?.[1] ?? (blockHashMatch?.[1] ?? null)
