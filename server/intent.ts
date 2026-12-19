@@ -69,18 +69,19 @@ const STATIC = new RegExp(
 )
 
 export function classify(text: string): Intent {
-  const hashes = uniq(text.match(HASH_RE) ?? [])
+  const lower = text.toLowerCase()
+  const blockHashMatch = /\\bblock\\b/i.test(text) ? text.match(BLOCK_HASH) : null
+  const blockHash = blockHashMatch?.[1]?.toLowerCase()
+  const hashes = uniq((text.match(HASH_RE) ?? []).filter((hash) => hash.toLowerCase() !== blockHash))
   const addresses = uniq(text.match(ADDR_RE) ?? [])
   const known = new Set([...(text.match(HASH_RE) ?? []), ...(text.match(ADDR_RE) ?? [])].map((x) => x.toLowerCase()))
   const malformed = [...new Set((text.match(HEXISH_RE) ?? []).filter((x) => !known.has(x.toLowerCase()) && x.length !== 42 && x.length !== 66))].slice(0, 2)
-  const lower = text.toLowerCase()
 
   const blockLive = BLOCK_Q.test(lower) && BLOCK_LIVE.test(lower)
   const netLive = NET_CORE.test(lower) && LIVE_WORDS.test(lower)
   const activity = ACTIVITY.test(lower)
   const finality = FINALITY.test(lower)
   const blockMatch = text.match(BLOCK_LOOKUP)
-  const blockHashMatch = text.match(BLOCK_HASH)
   const blockIdentifier = blockMatch?.[1] ?? (blockHashMatch?.[1] ?? null)
   const network = blockLive || netLive || activity || LATENCY.test(lower) || finality || blockIdentifier !== null
 
