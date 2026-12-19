@@ -177,7 +177,8 @@ export async function handle(req: Request, ctx: RequestContext = {}): Promise<Re
         else if (kind === 'tokens') res = respond(await getAddressTokenTransfers(value, cursor), 200)
         else if (kind === 'contract') res = respond(await getContractMetadata(value), 200)
         else if (kind === 'token') res = respond(await getTokenMetadata(value), 200)
-        else res = fail(400, 'kind must be activity, tokens, contract, or token.')
+        else if (kind === 'holders') res = respond(await getTokenHolders(value, cursor), 200)
+        else res = fail(400, 'kind must be activity, tokens, contract, token, or holders.')
         break
       }
       case 'wallet':
