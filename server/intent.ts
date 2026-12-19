@@ -72,7 +72,7 @@ export function classify(text: string): Intent {
   // A transaction hash must not become a block hash merely because the question also says
   // “block number” or “block finality”. Only classify it as a block hash when the identifier
   // is explicitly attached to the word block (e.g. “block hash 0x…” or “block 0x…”).
-  const blockHashMatch = text.match(/\\bblock(?:\\s+(?:hash|id|identifier)|\\s+by\\s+hash)?\\s*(?:#|:|=)?\\s*(0x[a-fA-F0-9]{64})\\b/i)
+  const blockHashMatch = text.match(/\bblock(?:\s+(?:hash|id|identifier)|\s+by\s+hash)?\s*(?:#|:|=)?\s*(0x[a-fA-F0-9]{64})\b/i)
   const blockHash = blockHashMatch?.[1]?.toLowerCase()
   const hashes = uniq((text.match(HASH_RE) ?? []).filter((hash) => hash.toLowerCase() !== blockHash))
   const addresses = uniq(text.match(ADDR_RE) ?? [])
