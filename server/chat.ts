@@ -100,82 +100,123 @@ Make sure your wallet is connected to QMS Testnet (chain ID ${QMS_FACTS.chainId}
 // Gemini path
 // ---------------------------------------------------------------------------------------------
 async function runGemini(messages: Msg[], intent: Intent, emit: Emit, signal: AbortSignal) {
-  emit({ type: 'meta', mode: 'gemini', model: GEMINI_MODEL })
   const t0 = performance.now()
   let live: LiveResult[] = []
   if (intent.kind === 'live') live = await gatherLive(intent, emit)
   const tLive = performance.now()
 
-  const timeout = AbortSignal.timeout(MODEL_TIMEOUT_MS)
-  const abort = AbortSignal.any([signal, timeout])
-  const result = streamText({
-    model: google(GEMINI_MODEL),
-    system: buildSystemPrompt() + (live.length || intent.malformed.length ? liveContext(intent, live) : ''),
-    messages,
-    // live: data is already in context, so no tools and a single model step.
-    // static: facts are in the prompt, so no tools and a single model step.
-    // unknown: the model may pick read-only tools, capped at a few steps.
-    ...(intent.kind === 'unknown' ? { tools: veriqTools, stopWhen: stepCountIs(UNKNOWN_INTENT_STEPS) } : {}),
-    maxOutputTokens: MAX_OUTPUT_TOKENS,
-    maxRetries: 1,
-    abortSignal: abort,
-  })
+  // Retry with a lighter stable model only when the primary model fails before producing text.
+  // The two bounded attempts fit inside the Vercel Function's 60-second execution window.
+  const models = [GEMINI_MODEL, 'gemini-3.5-flash-lite']
+  const attempts: { model: string; ms: number; outputChars: number; timedOut: boolean; error?: string }[] = []
+  let totalOutput = 0
+  let lastError = ''
 
-  let firstTokenMs: number | undefined
-  let steps = 0
-  let toolCalls = 0
-  let failed = false
-  let textLength = 0
-  try {
-    for await (const part of result.fullStream) {
-      switch (part.type) {
-        case 'text-delta':
-          firstTokenMs ??= Math.round(performance.now() - t0)
-          textLength += part.text.length
-          emit({ type: 'text', text: part.text })
-          break
-        case 'tool-call':
-          toolCalls++
-          emit({ type: 'tool-call', id: part.toolCallId, name: part.toolName, input: part.input })
-          break
-        case 'tool-result':
-          emit({ type: 'tool-result', id: part.toolCallId, name: part.toolName, output: part.output })
-          break
-        case 'tool-error':
-          emit({ type: 'tool-error', id: part.toolCallId, name: part.toolName, error: safeError(part.error) })
-          break
-        case 'finish-step':
-          steps++
-          break
-        case 'error':
-          failed = true
-          emit({ type: 'error', message: timeout.aborted ? 'The AI model took too long to respond. Please try again.' : safeError(part.error) })
-          break
-        default:
-          break
+  for (const model of models) {
+    if (signal.aborted) break
+    emit({ type: 'meta', mode: 'gemini', model })
+    const attemptStart = performance.now()
+    const timeout = AbortSignal.timeout(MODEL_TIMEOUT_MS)
+    const abort = AbortSignal.any([signal, timeout])
+    let textLength = 0
+    let providerError = ''
+    let steps = 0
+    let toolCalls = 0
+
+    try {
+      const result = streamText({
+        model: google(model),
+        system: buildSystemPrompt() + (live.length || intent.malformed.length ? liveContext(intent, live) : ''),
+        messages,
+        ...(intent.kind === 'unknown' ? { tools: veriqTools, stopWhen: stepCountIs(UNKNOWN_INTENT_STEPS) } : {}),
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
+        maxRetries: 0,
+        abortSignal: abort,
+      })
+
+      for await (const part of result.fullStream) {
+        switch (part.type) {
+          case 'text-delta':
+            textLength += part.text.length
+            emit({ type: 'text', text: part.text })
+            break
+          case 'tool-call':
+            toolCalls++
+            emit({ type: 'tool-call', id: part.toolCallId, name: part.toolName, input: part.input })
+            break
+          case 'tool-result':
+            emit({ type: 'tool-result', id: part.toolCallId, name: part.toolName, output: part.output })
+            break
+          case 'tool-error':
+            emit({ type: 'tool-error', id: part.toolCallId, name: part.toolName, error: safeError(part.error) })
+            break
+          case 'finish-step':
+            steps++
+            break
+          case 'error':
+            providerError = safeError(part.error)
+            break
+          default:
+            break
+        }
       }
+    } catch (error) {
+      providerError = safeError(error)
     }
-  } finally {
-    if (!signal.aborted && timeout.aborted && !textLength) {
-      failed = true
-      emit({ type: 'error', message: 'Gemini did not start generating before the 25-second limit. Please try again.' })
-    } else if (!signal.aborted && !textLength && !failed) {
-      failed = true
-      emit({ type: 'error', message: 'Gemini finished without returning any text. Please try again.' })
-    }
-    log('chat', {
-      mode: 'gemini',
-      intent: intent.kind,
-      prefetched: live.length,
-      modelToolCalls: toolCalls,
-      modelSteps: steps,
+
+    const elapsed = Math.round(performance.now() - attemptStart)
+    attempts.push({
+      model,
+      ms: elapsed,
       outputChars: textLength,
       timedOut: timeout.aborted,
-      clientAborted: signal.aborted,
-      liveMs: Math.round(tLive - t0),
-      firstTokenMs,
-      totalMs: Math.round(performance.now() - t0),
-      ok: !failed,
+      ...(providerError ? { error: providerError } : {}),
+    })
+    totalOutput += textLength
+    if (providerError) lastError = providerError
+
+    // Do not retry after streaming has begun: that would duplicate or contradict visible output.
+    if (textLength > 0) {
+      log('chat', {
+        mode: 'gemini',
+        intent: intent.kind,
+        prefetched: live.length,
+        model,
+        modelToolCalls: toolCalls,
+        modelSteps: steps,
+        outputChars: totalOutput,
+        attempts,
+        liveMs: Math.round(tLive - t0),
+        totalMs: Math.round(performance.now() - t0),
+        ok: true,
+      })
+      return
+    }
+
+    if (signal.aborted) break
+  }
+
+  log('chat', {
+    mode: 'gemini',
+    intent: intent.kind,
+    prefetched: live.length,
+    outputChars: totalOutput,
+    attempts,
+    liveMs: Math.round(tLive - t0),
+    totalMs: Math.round(performance.now() - t0),
+    clientAborted: signal.aborted,
+    ok: false,
+  })
+
+  if (!signal.aborted) {
+    const timedOut = attempts.some((attempt) => attempt.timedOut)
+    emit({
+      type: 'error',
+      message: timedOut
+        ? 'Gemini did not respond in time. VeriQ tried its primary and fallback models; please try again shortly.'
+        : lastError
+          ? 'Gemini could not complete this request. Please try again shortly.'
+          : 'Gemini returned no text. Please try again shortly.',
     })
   }
 }
