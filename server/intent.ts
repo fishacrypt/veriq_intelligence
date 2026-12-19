@@ -21,6 +21,7 @@ export interface Intent {
   tokenMetadata: boolean
   tokenHolders: boolean
   tokenDirectory: boolean
+  contractDirectory: boolean
   contractMetadata: boolean
   finality: boolean
   blockIdentifier: string | null
@@ -92,6 +93,7 @@ export function classify(text: string): Intent {
   const tokenActivity = /\b(token|erc.?20)\b/.test(lower) && /\b(transfers?|activity|history)\b/.test(lower)
   const tokenMetadata = /\b(token|erc.?20)\b/.test(lower) && /\b(metadata|profile|details|supply|decimals|symbol)\b/.test(lower) && addresses.length > 0
   const tokenHolders = /\b(token|erc.?20|holder|holders|distribution|concentration|whale)\b/.test(lower) && /\b(holder|holders|distribution|concentration|whale|top|largest)\b/.test(lower) && addresses.length > 0
+  const contractDirectory = /\\b(contract|contracts|smart contract|verified contract)\\b/.test(lower) && /\\b(search|find|discover|list|directory|catalogue|catalog)\\b/.test(lower) && addresses.length === 0
   const tokenDirectory = /\b(token|erc.?20|tokens)\b/.test(lower) && /\b(search|find|discover|list|directory|catalogue|catalog)\b/.test(lower) && addresses.length === 0
   const contractMetadata = /\b(contract|verified|source code|compiler|abi)\b/.test(lower) && addresses.length > 0
   // Explanatory questions about protocol concepts (e.g. "Explain how QMS combines
@@ -110,9 +112,9 @@ export function classify(text: string): Intent {
 
   const hasIds = hashes.length > 0 || addresses.length > 0
   let kind: Intent['kind']
-  if (hasIds || network || tokenDirectory) kind = 'live'
+  if (hasIds || network || tokenDirectory || contractDirectory) kind = 'live'
   else if (STATIC.test(lower) || text.trim().length < 16) kind = 'static'
   else kind = 'unknown'
 
-  return { kind, hashes, addresses, malformed, network, activity, addressActivity, tokenActivity, tokenMetadata, tokenHolders, tokenDirectory, contractMetadata, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
+  return { kind, hashes, addresses, malformed, network, activity, addressActivity, tokenActivity, tokenMetadata, tokenHolders, tokenDirectory, contractDirectory, contractMetadata, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
 }
