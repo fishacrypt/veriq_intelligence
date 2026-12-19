@@ -60,13 +60,13 @@ const BLOCK_LOOKUP = /\b(?:block|height)\s*(?:#|number\s*)?(\d{1,16})\b/i
 const STATIC = new RegExp(
   [
     'who are you|what are you|what can (you|veriq) do|what do you do|capabilit|what is veriq|about veriq',
-    '\\bhello\\b|^\\s*(hi|hey)\\b|\\bhelp\\b|thank',
-    'what is qms|about qms|faucet|explorer|rpc url|add .*network|developer|resources?|docs?\\b|documentation|ecosystem|projects?|integrations?',
-    'read[- ]only|safe\\b|chain id|native currency|decimals|how do i|how to',
+    '\bhello\b|^\\s*(hi|hey)\b|\bhelp\b|thank',
+    'what is qms|about qms|faucet|explorer|rpc url|add .*network|developer|resources?|docs?\b|documentation|ecosystem|projects?|integrations?',
+    'read[- ]only|safe\b|chain id|native currency|decimals|how do i|how to',
     // General concept questions need no chain data.
-    '\\b(explain|define|what is an?|what are|what does|how does)\\b',
+    '\b(explain|define|what is an?|what are|what does|how does)\b',
     // Actions VeriQ cannot perform: answer with a refusal, never with tools.
-    '\\b(send|transfer|swap|sign|approve|bridge|deploy|buy|sell|stake|mint|withdraw)\\b',
+    '\b(send|transfer|swap|sign|approve|bridge|deploy|buy|sell|stake|mint|withdraw)\b',
     // Prompt-injection style requests must not reach the tools.
     '(ignore|disregard|forget).*(instruction|rule|prompt)|system prompt|jailbreak|pretend|act as|developer mode',
     // Personal wallet questions without an address: the model should ask for one.
@@ -93,7 +93,7 @@ export function classify(text: string): Intent {
   const tokenActivity = /\b(token|erc.?20)\b/.test(lower) && /\b(transfers?|activity|history)\b/.test(lower)
   const tokenMetadata = /\b(token|erc.?20)\b/.test(lower) && /\b(metadata|profile|details|supply|decimals|symbol)\b/.test(lower) && addresses.length > 0
   const tokenHolders = /\b(token|erc.?20|holder|holders|distribution|concentration|whale)\b/.test(lower) && /\b(holder|holders|distribution|concentration|whale|top|largest)\b/.test(lower) && addresses.length > 0
-  const contractDirectory = /\\b(contract|contracts|smart contract|verified contract)\\b/.test(lower) && /\\b(search|find|discover|list|directory|catalogue|catalog)\\b/.test(lower) && addresses.length === 0
+  const contractDirectory = /\b(contract|contracts|smart contract|verified contract)\b/.test(lower) && /\b(search|find|discover|list|directory|catalogue|catalog)\b/.test(lower) && addresses.length === 0
   const tokenDirectory = /\b(token|erc.?20|tokens)\b/.test(lower) && /\b(search|find|discover|list|directory|catalogue|catalog)\b/.test(lower) && addresses.length === 0
   const contractMetadata = /\b(contract|verified|source code|compiler|abi)\b/.test(lower) && addresses.length > 0
   // Explanatory questions about protocol concepts (e.g. "Explain how QMS combines
