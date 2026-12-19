@@ -269,8 +269,8 @@ function describe(r: LiveResult): string {
 function explainFinalityQuestion(question: string): string {
   const q = question.toLowerCase()
   const asksExecutionFinality =
-    /\\b(transaction|receipt|execution|executed|succeed|success|successful)\\b/.test(q) &&
-    /\\b(unfinalized|not finalized|finality|finalized|finalisation|finalization)\\b/.test(q)
+    /\b(transaction|receipt|execution|executed|succeed|success|successful)\b/.test(q) &&
+    /\b(unfinalized|not finalized|finality|finalized|finalisation|finalization)\b/.test(q)
 
   if (asksExecutionFinality) {
     return [
@@ -278,10 +278,10 @@ function explainFinalityQuestion(question: string): string {
       'The EVM executes a transaction when it is included in a block. Its receipt reports the execution outcome: status "success" means execution completed successfully; status "reverted" means execution failed and its state changes were reverted.',
       'Block finality is separate. A successful receipt can belong to a block above the latest finalized block, so execution success does not by itself mean the block is finalized. VeriQ compares the containing block number with the finalized height returned by QMS RPC. A block above that height is unfinalized; once certified by the finality layer, it is finalized.',
       'In short: receipt status answers "Did execution succeed?"; finality answers "Has the containing block been finalized?" Verify both independently.'
-    ].join('\\n\\n')
+    ].join('\n\n')
   }
 
-  if (/\\b(finality|finalized|unfinalized|safe block)\\b/.test(q)) {
+  if (/\b(finality|finalized|unfinalized|safe block)\b/.test(q)) {
     return 'The latest block is the current chain head. The safe and finalized heights are the values returned by QMS RPC for those respective tags. VeriQ classifies a block as finalized only when its height is at or below the returned finalized height; a higher block is unfinalized. The difference is a block-height gap, not a time estimate.'
   }
   return ''
