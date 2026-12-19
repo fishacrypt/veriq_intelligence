@@ -117,7 +117,7 @@ export interface EcosystemInfo {
 
 /** NDJSON events streamed from /api/chat. */
 export type ChatEvent =
-  | { type: 'meta'; mode: 'gemini' | 'direct'; model?: string }
+  | { type: 'meta'; mode: 'gemini' | 'direct' | 'rpc'; model?: string }
   | { type: 'text'; text: string }
   | { type: 'tool-call'; id: string; name: string; input: unknown }
   | { type: 'tool-result'; id: string; name: string; output: unknown }
