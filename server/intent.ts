@@ -16,6 +16,10 @@ export interface Intent {
   malformed: string[]
   network: boolean
   activity: boolean
+  addressActivity: boolean
+  tokenActivity: boolean
+  tokenMetadata: boolean
+  contractMetadata: boolean
   finality: boolean
   blockIdentifier: string | null
   blockCount: number
