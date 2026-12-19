@@ -55,8 +55,12 @@ async function gatherLive(intent: Intent, emit: Emit, latestUserText: string): P
   if (intent.blockIdentifier) jobs.push({ name: 'getBlockInfo', input: { identifier: intent.blockIdentifier }, run: () => getBlockInfo(intent.blockIdentifier!) })
   if (intent.finality) jobs.push({ name: 'getFinalityStatus', input: {}, run: () => getFinalityStatus() })
   if (intent.tokenDirectory) {
-    const match = latestUserText.match(/\b(?:search|find|discover|list)\s+(?:for\s+)?(?:the\s+)?(?:erc.?20\s+)?tokens?\s+(?:named\s+|called\s+)?(.{2,80})$/i)
-    if (match) jobs.push({ name: 'searchTokenDirectory', input: { query: match[1].trim() }, run: () => searchTokenDirectory(match[1].trim()) })
+    // Accept natural phrasing such as "Search the QMS token directory for qUSD"
+    // without accidentally including the user's requested output instructions.
+    const queryMatch = latestUserText.match(/\b(?:for|named|called)\s+["']?([a-z0-9][a-z0-9._-]{1,79})/i)
+    const fallbackMatch = latestUserText.match(/\b(?:search|find|discover|list)\b.*?\b(?:tokens?|erc.?20)\b\s+["']?([a-z0-9][a-z0-9._-]{1,79})/i)
+    const query = (queryMatch?.[1] ?? fallbackMatch?.[1])?.trim()
+    if (query) jobs.push({ name: 'searchTokenDirectory', input: { query }, run: () => searchTokenDirectory(query) })
   }
   for (const address of intent.addresses) {
     jobs.push({ name: 'getWalletInfo', input: { address }, run: () => getWalletInfo(address) })
@@ -259,7 +263,7 @@ async function runGemini(messages: Msg[], intent: Intent, emit: Emit, signal: Ab
 // Direct path (no Gemini key): templated from the same live data
 // ---------------------------------------------------------------------------------------------
 const DIRECT_NOTE = 'Gemini is not configured on this server, so I am answering directly from verified QMS data.\n\n'
-const LIVE_NOTE = 'Live result — read directly from the QMS Testnet RPC. The values below are authoritative RPC results; no language-model estimate is used.\n\n'
+const LIVE_NOTE = 'Live result — retrieved from QMS Testnet RPC and/or QMSScan indexed explorer. Each result identifies its source; no language-model estimate is used.\n\n'
 
 function describe(r: LiveResult): string {
   if (r.name === 'getTransactionInfo' || r.name === 'getTransaction') {
