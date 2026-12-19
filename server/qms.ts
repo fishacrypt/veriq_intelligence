@@ -400,7 +400,8 @@ export function getTransactionInfo(hash: string): Promise<TransactionInfo> {
           from: tx.from,
           to: tx.to,
           value: formatEther(tx.value),
-          methodSelector: hasInput ? tx.input.slice(0, 10) : null,\n          inputData: tx.input,
+          methodSelector: hasInput ? tx.input.slice(0, 10) : null,
+          inputData: tx.input,
           nonce: tx.nonce,
           explorerUrl: explorerTxUrl(txHash),
         } satisfies TransactionInfo
@@ -436,7 +437,8 @@ export function getTransactionInfo(hash: string): Promise<TransactionInfo> {
           // Fee and gas price come only from the receipt (actual execution), never from the unsigned request.
           gasPriceGwei: price !== undefined ? formatGwei(price) : undefined,
           fee: price !== undefined ? formatEther(receipt.gasUsed * price) : undefined,
-          logCount: receipt.logs.length,\n          logs: receipt.logs.map((entry) => ({ address: entry.address, topics: [...entry.topics], data: entry.data, logIndex: entry.logIndex })),
+          logCount: receipt.logs.length,
+          logs: receipt.logs.map((entry) => ({ address: entry.address, topics: [...entry.topics], data: entry.data, logIndex: entry.logIndex })),
         }
       } catch (e) {
         return { ok: false, errorKind: 'rpc-error', hash: txHash, checkedAt: now(), error: `RPC error, transaction could not be read: ${errMsg(e)}` }
