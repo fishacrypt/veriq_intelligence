@@ -120,9 +120,25 @@ export async function getContractMetadata(input: string) {
       optimizationEnabled: data.optimization_enabled ?? null,
       evmVersion: data.evm_version ?? null,
       abiAvailable: Array.isArray(data.abi),
+      verifiedAbi: data.is_verified && Array.isArray(data.abi) ? data.abi.slice(0, 300) : null,
       explorerUrl: explorerAddressUrl(address),
     }
   } catch (e) {
     return { ok: false, checkedAt, source: 'QMSScan indexed explorer', address, errorKind: 'explorer-error' as const, error: e instanceof Error ? e.message : 'Contract metadata lookup failed.' }
+  }
+}
+
+
+/** Token profile from QMSScan's indexed token registry; market price is intentionally excluded. */
+export async function getTokenMetadata(input: string) {
+  const address = validAddress(input)
+  const checkedAt = now()
+  if (!address) return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, errorKind: 'invalid-input' as const, error: 'Provide a valid QMS token contract address.' }
+  try {
+    const data = await getJson(`/tokens/${address}`)
+    const decimals = data.decimals != null && data.decimals !== '' && Number.isInteger(Number(data.decimals)) && Number(data.decimals) >= 0 && Number(data.decimals) <= 255 ? Number(data.decimals) : null
+    return { ok: true, checkedAt, source: 'QMSScan indexed explorer' as const, address, name: data.name ?? null, symbol: data.symbol ?? null, decimals, totalSupply: decimals !== null ? amount(data.total_supply, decimals) : null, tokenType: data.type ?? null, holdersCount: data.holders ?? data.holders_count ?? null, explorerUrl: `${QMS_TESTNET.explorerUrl}/token/${address}` }
+  } catch (e) {
+    return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, address, errorKind: 'explorer-error' as const, error: e instanceof Error ? e.message : 'Token metadata lookup failed.' }
   }
 }
