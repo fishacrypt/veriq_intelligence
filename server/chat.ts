@@ -55,7 +55,7 @@ async function gatherLive(intent: Intent, emit: Emit): Promise<LiveResult[]> {
   if (intent.finality) jobs.push({ name: 'getFinalityStatus', input: {}, run: () => getFinalityStatus() })
   for (const address of intent.addresses) jobs.push({ name: 'getWalletInfo', input: { address }, run: () => getWalletInfo(address) })
   if (intent.network && !intent.blockIdentifier && !intent.finality && intent.hashes.length === 0) jobs.push({ name: 'getNetworkStatus', input: {}, run: () => getNetworkStatus() })
-  if (intent.activity) jobs.push({ name: 'getRecentBlocks', input: { count: intent.blockCount }, run: () => getRecentBlocks(intent.blockCount) })
+  if (intent.activity && intent.hashes.length === 0 && !intent.blockIdentifier) jobs.push({ name: 'getRecentBlocks', input: { count: intent.blockCount }, run: () => getRecentBlocks(intent.blockCount) })
   const ids = jobs.map((j, i) => ({ ...j, id: `p${i + 1}` }))
   for (const j of ids) emit({ type: 'tool-call', id: j.id, name: j.name, input: j.input })
   // Independent reads run in parallel; the RPC layer bounds its own concurrency.
@@ -255,7 +255,7 @@ function describe(r: LiveResult): string {
     if (!t.ok) return `Transaction lookup failed (${t.errorKind ?? 'error'}): ${t.error}`
     if (!t.found) return `No transaction with that hash exists on QMS Testnet. ${t.explorerUrl}`
     const where = t.status === 'pending' ? 'It is pending and not yet in a block' : t.blockNumber !== undefined ? `It is in block ${t.blockNumber}` : 'Its block could not be read'
-    return `Transaction execution: ${t.status}. ${t.kind?.replace(/-/g, ' ')} from ${t.from} to ${t.to ?? 'a new contract'}, value ${t.value} QMS. ${where}${t.finality ? `. Block finality: ${t.finality}${t.finalizedBlock !== undefined ? ` (latest finalized block ${t.finalizedBlock})` : ''}` : '. Block finality is unknown or not yet available'}${t.fee ? `, fee ${t.fee} QMS` : ''}.\n${t.explorerUrl}`
+    return `Transaction execution: ${t.status}. ${t.kind?.replace(/-/g, ' ')} from ${t.from} to ${t.to ?? 'a new contract'}, value ${t.value} QMS. ${where}${t.finality ? `. Block finality: ${t.finality}${t.finalizedBlock !== undefined ? ` (latest finalized block ${t.finalizedBlock})` : ''}` : '. Block finality is unknown or not yet available'}${t.gasUsed !== undefined ? `, gas used ${t.gasUsed}` : ', gas used unavailable'}${t.gasPriceGwei ? ` at ${t.gasPriceGwei} Gwei` : ''}${t.fee ? `, actual fee ${t.fee} QMS` : ', actual fee unavailable'}.\n${t.explorerUrl}`
   }
   if (r.name === 'getWalletInfo') {
     const w = r.output as WalletInfo
