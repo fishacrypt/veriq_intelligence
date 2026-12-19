@@ -16,7 +16,7 @@ export const CHAT_LIMITS = { maxMessages: 24, maxMessageChars: 4000, maxTotalCha
 const MODEL_TIMEOUT_MS = 25_000
 const MAX_OUTPUT_TOKENS = 900
 /** Tool-calling budget when intent is unclear: one tool round, then the answer. */
-const UNKNOWN_INTENT_STEPS = 3
+const MAX_TOOL_STEPS = 6
 
 export const chatBodySchema = z
   .object({
@@ -130,7 +130,7 @@ async function runGemini(messages: Msg[], intent: Intent, emit: Emit, signal: Ab
         model: google(model),
         system: buildSystemPrompt() + (live.length || intent.malformed.length ? liveContext(intent, live) : ''),
         messages,
-        ...(intent.kind === 'unknown' ? { tools: veriqTools, stopWhen: stepCountIs(UNKNOWN_INTENT_STEPS) } : {}),
+        tools: veriqTools,\n        stopWhen: stepCountIs(MAX_TOOL_STEPS),
         maxOutputTokens: MAX_OUTPUT_TOKENS,
         maxRetries: 0,
         abortSignal: abort,
