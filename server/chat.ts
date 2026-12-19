@@ -5,7 +5,8 @@ import { ECOSYSTEM, QMS_FACTS, SECRET_WARNING, buildSystemPrompt } from '../src/
 import type { BlockInfo, ChatEvent, FinalityStatus, NetworkStatus, RecentBlocks, TransactionInfo, WalletInfo } from '../src/lib/qms-types.js'
 import { classify, detectSecret, type Intent } from './intent.js'
 import { log } from './metrics.js'
-import { getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'\nimport { getAddressActivity, getAddressTokenTransfers, getContractMetadata } from './explorer.js'
+import { getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata } from './explorer.js'
 import { veriqTools } from './tools.js'
 
 export const GEMINI_MODEL = process.env.VERIQ_MODEL || 'gemini-3.8-flash'
@@ -53,7 +54,11 @@ async function gatherLive(intent: Intent, emit: Emit): Promise<LiveResult[]> {
   for (const hash of intent.hashes) if (hash !== intent.blockIdentifier) jobs.push({ name: 'getTransaction', input: { hash }, run: () => getTransactionInfo(hash) })
   if (intent.blockIdentifier) jobs.push({ name: 'getBlockInfo', input: { identifier: intent.blockIdentifier }, run: () => getBlockInfo(intent.blockIdentifier!) })
   if (intent.finality) jobs.push({ name: 'getFinalityStatus', input: {}, run: () => getFinalityStatus() })
-  for (const address of intent.addresses) {\n    jobs.push({ name: 'getWalletInfo', input: { address }, run: () => getWalletInfo(address) })\n    if (intent.addressActivity) jobs.push({ name: 'getAddressActivity', input: { address }, run: () => getAddressActivity(address) })\n    if (intent.tokenActivity) jobs.push({ name: 'getAddressTokenTransfers', input: { address }, run: () => getAddressTokenTransfers(address) })\n    if (intent.contractMetadata) jobs.push({ name: 'getContractMetadata', input: { address }, run: () => getContractMetadata(address) })\n  }
+  for (const address of intent.addresses) {
+    jobs.push({ name: 'getWalletInfo', input: { address }, run: () => getWalletInfo(address) })
+    if (intent.addressActivity) jobs.push({ name: 'getAddressActivity', input: { address }, run: () => getAddressActivity(address) })
+    if (intent.tokenActivity) jobs.push({ name: 'getAddressTokenTransfers', input: { address }, run: () => getAddressTokenTransfers(address) })
+    if (intent.contractMetadata) jobs.push({ name: 'getContractMetadata', input: { address }, run: () => getContractMetadata(address) })\n  }
   if (intent.network && !intent.blockIdentifier && !intent.finality && intent.hashes.length === 0) jobs.push({ name: 'getNetworkStatus', input: {}, run: () => getNetworkStatus() })
   if (intent.activity && intent.hashes.length === 0 && !intent.blockIdentifier) jobs.push({ name: 'getRecentBlocks', input: { count: intent.blockCount }, run: () => getRecentBlocks(intent.blockCount) })
   const ids = jobs.map((j, i) => ({ ...j, id: `p${i + 1}` }))
@@ -260,7 +265,7 @@ function describe(r: LiveResult): string {
   if (r.name === 'getWalletInfo') {
     const w = r.output as WalletInfo
     if (!w.ok) return `Wallet lookup failed (${w.errorKind ?? 'error'}): ${w.error}`
-    return `${w.address} is ${w.kind === 'contract' ? 'a contract' : 'an externally owned account'} holding ${w.balance} QMS, with ${w.transactionCount} outgoing transactions.\n${w.explorerUrl}`
+    return `${w.address} is ${w.kind === 'contract' ? 'a contract' : 'an externally owned account'} holding ${w.balance} QMS, with ${w.transactionCount} outgoing transactions (RPC transaction count/nonce, not total historical activity).\n${w.explorerUrl}`
   }
   if (r.name === 'getAddressActivity' || r.name === 'getAddressTokenTransfers') {\n    const data = r.output as { ok: boolean; address?: string; items?: any[]; nextPage?: string | null; error?: string; source?: string }\n    if (!data.ok) return `${r.name === 'getAddressActivity' ? 'Address transaction history' : 'Token transfer history'} could not be retrieved from the indexed explorer: ${data.error ?? 'unknown error'}`\n    if (!data.items?.length) return `The indexed explorer returned no ${r.name === 'getAddressActivity' ? 'transactions' : 'token transfers'} for ${data.address} on this result page. This does not establish that the address has never been active.`\n    const rows = data.items.slice(0, 20).map((x: any) => r.name === 'getAddressActivity' ? `- ${x.direction}: ${x.hash ?? 'hash unavailable'} | ${x.status ?? 'status unknown'} | block ${x.blockNumber ?? 'unknown'} | ${x.value ?? 'value unavailable'} QMS | fee ${x.fee ?? 'unavailable'} QMS | ${x.timestamp ?? 'time unavailable'}` : `- ${x.direction}: ${x.amount ?? 'amount unavailable'} ${x.symbol ?? x.token ?? 'token'} | ${x.tokenAddress ?? 'token address unavailable'} | tx ${x.transactionHash ?? 'hash unavailable'} | ${x.timestamp ?? 'time unavailable'}`)\n    return `${r.name === 'getAddressActivity' ? 'Indexed address transactions' : 'Indexed ERC-20 transfers'} for ${data.address} (source: QMSScan explorer):\\n${rows.join('\\n')}${data.nextPage ? '\\nMore results are available using the returned pagination cursor.' : ''}`\n  }\n  if (r.name === 'getContractMetadata') {\n    const data = r.output as { ok: boolean; address?: string; isVerified?: boolean; name?: string | null; compilerVersion?: string | null; abiAvailable?: boolean; explorerUrl?: string; error?: string }\n    if (!data.ok) return `Explorer contract metadata unavailable: ${data.error ?? 'unknown error'}`\n    return `${data.address} contract verification: ${data.isVerified ? 'verified' : 'not verified in the explorer'}. Name: ${data.name ?? 'not supplied'}. Compiler: ${data.compilerVersion ?? 'not supplied'}. ABI available: ${data.abiAvailable ? 'yes' : 'no'}. ${data.explorerUrl ?? ''}`\n  }\n  if (r.name === 'getFinalityStatus') {
     const f = r.output as FinalityStatus
