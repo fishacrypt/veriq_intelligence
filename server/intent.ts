@@ -16,6 +16,8 @@ export interface Intent {
   malformed: string[]
   network: boolean
   activity: boolean
+  finality: boolean
+  blockIdentifier: string | null
   blockCount: number
   secret: boolean
 }
@@ -45,6 +47,8 @@ const BLOCK_Q = /\bblocks?\b/
 const BLOCK_LIVE = /\b(latest|current|newest|last|recent|now|height|number|head|how many|which)\b/
 const ACTIVITY = /(activity|busy|throughput|\btps\b|transactions? per|tx per|gas used|recent blocks|last \d+ blocks|block time|how active|congest)/
 const LATENCY = /\b(latency|ping)\b/
+const FINALITY = /\b(finality|finalized|finalization|safe block|unfinalized)\b/
+const BLOCK_LOOKUP = /\b(?:block|height)\s*(?:#|number\s*)?(\d{1,16})\b/i
 
 const STATIC = new RegExp(
   [
@@ -64,16 +68,30 @@ const STATIC = new RegExp(
 )
 
 export function classify(text: string): Intent {
-  const hashes = uniq(text.match(HASH_RE) ?? [])
+  const lower = text.toLowerCase()
+  // A transaction hash must not become a block hash merely because the question also says
+  // “block number” or “block finality”. Only classify it as a block hash when the identifier
+  // is explicitly attached to the word block (e.g. “block hash 0x…” or “block 0x…”).
+  const blockHashMatch = text.match(/\bblock(?:\s+(?:hash|id|identifier)|\s+by\s+hash)?\s*(?:#|:|=)?\s*(0x[a-fA-F0-9]{64})\b/i)
+  const blockHash = blockHashMatch?.[1]?.toLowerCase()
+  const hashes = uniq((text.match(HASH_RE) ?? []).filter((hash) => hash.toLowerCase() !== blockHash))
   const addresses = uniq(text.match(ADDR_RE) ?? [])
   const known = new Set([...(text.match(HASH_RE) ?? []), ...(text.match(ADDR_RE) ?? [])].map((x) => x.toLowerCase()))
   const malformed = [...new Set((text.match(HEXISH_RE) ?? []).filter((x) => !known.has(x.toLowerCase()) && x.length !== 42 && x.length !== 66))].slice(0, 2)
-  const lower = text.toLowerCase()
 
   const blockLive = BLOCK_Q.test(lower) && BLOCK_LIVE.test(lower)
   const netLive = NET_CORE.test(lower) && LIVE_WORDS.test(lower)
   const activity = ACTIVITY.test(lower)
-  const network = blockLive || netLive || activity || LATENCY.test(lower)
+  // Explanatory questions about protocol concepts (e.g. "Explain how QMS combines
+  // PoUW with post-quantum finality") must reach Gemini, not be mistaken for a
+  // request for the current finality height. Explicit live-state verbs still win.
+  const conceptual = /\b(explain|define|what is|what are|what does|how does|how do)\b/.test(lower) ||
+    /\bhow\b.*\b(work|combine|differ|relate|function)\b/.test(lower)
+  const explicitLiveLookup = /\b(current|latest|right now|currently|at the moment|live|status|lookup|check|fetch|show|get|read|inspect)\b/.test(lower)
+  const finality = FINALITY.test(lower) && !(conceptual && !explicitLiveLookup)
+  const blockMatch = text.match(BLOCK_LOOKUP)
+  const blockIdentifier = blockMatch?.[1] ?? (blockHashMatch?.[1] ?? null)
+  const network = blockLive || netLive || activity || LATENCY.test(lower) || finality || blockIdentifier !== null
 
   const m = lower.match(/last\s+(\d{1,3})\s+blocks/)
   const blockCount = Math.min(50, Math.max(2, m ? Number(m[1]) : 10))
@@ -84,5 +102,5 @@ export function classify(text: string): Intent {
   else if (STATIC.test(lower) || text.trim().length < 16) kind = 'static'
   else kind = 'unknown'
 
-  return { kind, hashes, addresses, malformed, network, activity, blockCount, secret: detectSecret(text) }
+  return { kind, hashes, addresses, malformed, network, activity, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
 }

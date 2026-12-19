@@ -31,7 +31,7 @@ export interface QueryRecord {
 interface ChatCtx {
   messages: ChatMessage[]
   busy: boolean
-  mode: 'gemini' | 'direct' | null
+  mode: 'gemini' | 'direct' | 'rpc' | null
   queries: QueryRecord[]
   send: (text: string) => Promise<void>
   stop: () => void
@@ -56,7 +56,7 @@ const uid = () => `m${Date.now().toString(36)}${++counter}`
 export function ChatProvider({ children }: { children: ReactNode }) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [busy, setBusy] = useState(false)
-  const [mode, setMode] = useState<'gemini' | 'direct' | null>(null)
+  const [mode, setMode] = useState<'gemini' | 'direct' | 'rpc' | null>(null)
   const [queries, setQueries] = useState<QueryRecord[]>(loadQueries)
   const abortRef = useRef<AbortController | null>(null)
   const messagesRef = useRef<ChatMessage[]>([])

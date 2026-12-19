@@ -2,7 +2,7 @@ import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
 import type { ApiStatus } from '../src/lib/qms-types.js'
 import { GEMINI_MODEL, chatBodySchema, chatStream, geminiConfigured } from './chat.js'
 import { log } from './metrics.js'
-import { MAX_BLOCKS, MIN_BLOCKS, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
+import { MAX_BLOCKS, MIN_BLOCKS, getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
 import { PROD, acquireChatSlot, checkRate, clientKey, originPolicy, readJsonBody, type Bucket } from './protect.js'
 
 /**
@@ -63,6 +63,8 @@ function route(path: string): (Route & { name: string; param?: string }) | null 
   if (path === '/status') return { name: 'status', bucket: 'read', methods: ['GET'] }
   if (path === '/network') return { name: 'network', bucket: 'read', methods: ['GET'] }
   if (path === '/blocks') return { name: 'blocks', bucket: 'read', methods: ['GET'] }
+  if (path === '/finality') return { name: 'finality', bucket: 'read', methods: ['GET'] }
+  if (path.startsWith('/block/')) return { name: 'block', bucket: 'lookup', methods: ['GET'], param: path.slice(7) }
   if (path === '/ecosystem') return { name: 'ecosystem', bucket: 'read', methods: ['GET'] }
   if (path === '/chat') return { name: 'chat', bucket: 'chat', methods: ['POST'] }
   if (path.startsWith('/wallet/')) return { name: 'wallet', bucket: 'lookup', methods: ['GET'], param: path.slice(8) }
@@ -132,6 +134,15 @@ export async function handle(req: Request, ctx: RequestContext = {}): Promise<Re
       case 'ecosystem':
         res = respond(ECOSYSTEM, 200)
         break
+      case 'finality':
+        res = respond(await getFinalityStatus(), 200)
+        break
+      case 'block': {
+        const value = segment(r.param ?? '')
+        if (value === null) { res = fail(400, 'Malformed block identifier.'); break }
+        res = respond(await getBlockInfo(value), 200)
+        break
+      }
       case 'blocks': {
         const raw = url.searchParams.get('count')
         let count = 20

@@ -38,6 +38,36 @@ export interface RecentBlocks {
   error?: string
 }
 
+export interface FinalityStatus {
+  ok: boolean
+  checkedAt: string
+  latestBlock?: number
+  safeBlock?: number
+  finalizedBlock?: number
+  blocksUntilFinality?: number
+  warnings?: string[]
+  errorKind?: ErrorKind
+  error?: string
+}
+
+export interface BlockInfo {
+  ok: boolean
+  found?: boolean
+  number?: number
+  hash?: string
+  parentHash?: string
+  timestamp?: string
+  txCount?: number
+  gasUsed?: string
+  gasLimit?: string
+  finality?: 'finalized' | 'unfinalized' | 'unknown'
+  finalizedBlock?: number
+  explorerUrl?: string
+  checkedAt: string
+  errorKind?: ErrorKind
+  error?: string
+}
+
 export interface WalletInfo {
   ok: boolean
   address?: string
@@ -64,11 +94,15 @@ export interface TransactionInfo {
   value?: string
   blockNumber?: number
   blockTimestamp?: string
+  finality?: 'finalized' | 'unfinalized' | 'unknown'
+  finalizedBlock?: number
   gasUsed?: string
   gasPriceGwei?: string
   fee?: string
   logCount?: number
   methodSelector?: string | null
+  inputData?: string
+  logs?: { address: string; topics: string[]; data: string; logIndex: number | null }[]
   nonce?: number
   explorerUrl?: string
   checkedAt: string
@@ -83,7 +117,7 @@ export interface EcosystemInfo {
 
 /** NDJSON events streamed from /api/chat. */
 export type ChatEvent =
-  | { type: 'meta'; mode: 'gemini' | 'direct'; model?: string }
+  | { type: 'meta'; mode: 'gemini' | 'direct' | 'rpc'; model?: string }
   | { type: 'text'; text: string }
   | { type: 'tool-call'; id: string; name: string; input: unknown }
   | { type: 'tool-result'; id: string; name: string; output: unknown }
