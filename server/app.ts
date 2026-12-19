@@ -2,7 +2,7 @@ import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
 import type { ApiStatus } from '../src/lib/qms-types.js'
 import { GEMINI_MODEL, chatBodySchema, chatStream, geminiConfigured } from './chat.js'
 import { log } from './metrics.js'
-import { getAddressActivity, getAddressTokenTransfers, getContractMetadata } from './explorer.js'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata } from './explorer.js'
 import { MAX_BLOCKS, MIN_BLOCKS, getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
 import { PROD, acquireChatSlot, checkRate, clientKey, originPolicy, readJsonBody, type Bucket } from './protect.js'
 
@@ -170,7 +170,8 @@ export async function handle(req: Request, ctx: RequestContext = {}): Promise<Re
         if (kind === 'activity') res = respond(await getAddressActivity(value, cursor), 200)
         else if (kind === 'tokens') res = respond(await getAddressTokenTransfers(value, cursor), 200)
         else if (kind === 'contract') res = respond(await getContractMetadata(value), 200)
-        else res = fail(400, 'kind must be activity, tokens, or contract.')
+        else if (kind === 'token') res = respond(await getTokenMetadata(value), 200)
+        else res = fail(400, 'kind must be activity, tokens, contract, or token.')
         break
       }
       case 'wallet':
