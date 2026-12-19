@@ -1,4 +1,4 @@
-import { BaseError, TransactionNotFoundError, TransactionReceiptNotFoundError, createPublicClient, formatEther, formatGwei, getAddress, http, isAddress, isHash } from 'viem'
+import { BaseError, BlockNotFoundError, TransactionNotFoundError, TransactionReceiptNotFoundError, createPublicClient, formatEther, formatGwei, getAddress, http, isAddress, isHash } from 'viem'
 import { QMS_TESTNET, explorerAddressUrl, explorerBlockUrl, explorerTxUrl, qmsTestnet } from '../src/lib/qms-network.js'
 import type { BlockInfo, BlockSummary, FinalityStatus, NetworkStatus, RecentBlocks, TransactionInfo, WalletInfo } from '../src/lib/qms-types.js'
 import { timed } from './metrics.js'
@@ -196,7 +196,7 @@ export async function getBlockInfo(identifier: string): Promise<BlockInfo> {
       explorerUrl: explorerBlockUrl(number),
     }
   } catch (e) {
-    if (hasError(e, TransactionNotFoundError)) {
+    if (hasError(e, BlockNotFoundError)) {
       return { ok: true, found: false, checkedAt: now(), explorerUrl: isNumber ? explorerBlockUrl(value) : undefined }
     }
     return { ok: false, errorKind: 'rpc-error', checkedAt: now(), error: `Block lookup failed: ${errMsg(e)}` }
