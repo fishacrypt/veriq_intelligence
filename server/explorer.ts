@@ -153,14 +153,39 @@ export async function getTokenHolders(input: string, cursor?: string) {
     const query = params ? `?${new URLSearchParams(params)}` : ''
     const data = await getJson(`/tokens/${address}/holders${query}`)
     const items = (Array.isArray(data.items) ? data.items : []).slice(0, 50).map((holder: any) => ({
-      address: holder.address?.hash ?? holder.address_hash?.hash ?? holder.address_hash ?? null,
+      address: holder.address_hash?.hash ?? holder.address?.hash ?? (typeof holder.address_hash === 'string' ? holder.address_hash : null),
       name: holder.address?.name ?? null,
       isContract: holder.address?.is_contract ?? null,
-      isVerified: holder.address?.is_verified ?? null,
+      isVerified: holder.address_hash?.is_verified ?? holder.address?.is_verified ?? null,
       rawBalance: holder.value ?? null,
     }))
     return { ok: true, checkedAt, source: 'QMSScan indexed explorer' as const, address, items, nextPage: encodeCursor(data.next_page_params) }
   } catch (e) {
     return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, address, errorKind: 'explorer-error' as const, error: e instanceof Error ? e.message : 'Token holder lookup failed.' }
+  }
+}
+
+
+/** Search the explorer-indexed ERC-20 token directory. This is not a canonical QMS protocol registry. */
+export async function searchTokenDirectory(input: string) {
+  const query = input.trim().replace(/\\s+/g, ' ').slice(0, 80)
+  const checkedAt = now()
+  if (query.length < 2) return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, errorKind: 'invalid-input' as const, error: 'Enter at least two characters to search token names or symbols.' }
+  try {
+    const params = new URLSearchParams({ q: query, type: 'ERC-20', limit: '50' })
+    const data = await getJson(`/tokens/?${params}`)
+    const items = (Array.isArray(data.items) ? data.items : []).slice(0, 50).map((token: any) => ({
+      name: token.name ?? null,
+      symbol: token.symbol ?? null,
+      address: token.address ?? token.address_hash ?? null,
+      decimals: token.decimals != null && Number.isInteger(Number(token.decimals)) ? Number(token.decimals) : null,
+      totalSupply: token.total_supply ?? null,
+      reportedHolders: token.holders ?? token.holders_count ?? null,
+      type: token.type ?? null,
+      explorerUrl: token.address ? `${QMS_TESTNET.explorerUrl}/token/${token.address}` : null,
+    }))
+    return { ok: true, checkedAt, source: 'QMSScan indexed explorer' as const, query, items, nextPage: encodeCursor(data.next_page_params) }
+  } catch (e) {
+    return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, query, errorKind: 'explorer-error' as const, error: e instanceof Error ? e.message : 'Token directory search failed.' }
   }
 }
