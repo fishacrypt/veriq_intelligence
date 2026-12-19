@@ -1,5 +1,5 @@
 import { tool } from 'ai'
-import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory } from './explorer.js'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory, searchVerifiedContracts } from './explorer.js'
 import { z } from 'zod'
 import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
 import { MAX_BLOCKS, MIN_BLOCKS, getBlockInfo, getContractLogs, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTokenBalance, getTransactionInfo, getWalletInfo, readContractFunction, decodeTransactionCall, decodeTransactionEvents } from './qms.js'
@@ -62,6 +62,11 @@ export const veriqTools = {
     description: 'Read the largest reported holders of a QMS token from QMSScan indexed holder data. This is not a complete on-chain proof of beneficial ownership; supports a pagination cursor.',
     inputSchema: z.object({ address: z.string(), cursor: z.string().max(2000).optional() }),
     execute: async ({ address, cursor }) => getTokenHolders(address, cursor),
+  }),
+  searchVerifiedContracts: tool({
+    description: 'Search QMSScan indexed verified smart contracts by contract name or query. Results are verified explorer records, not an official QMS project or protocol registry. Supports pagination.',
+    inputSchema: z.object({ query: z.string().min(2).max(80), cursor: z.string().max(2000).optional() }),
+    execute: async ({ query, cursor }) => searchVerifiedContracts(query, cursor),
   }),
   getContractMetadata: tool({
     description: 'Look up verified smart-contract metadata on QMSScan for a public QMS address. Use alongside direct RPC contract detection.',
