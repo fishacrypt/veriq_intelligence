@@ -1,6 +1,6 @@
 import { BaseError, TransactionNotFoundError, TransactionReceiptNotFoundError, createPublicClient, formatEther, formatGwei, getAddress, http, isAddress, isHash } from 'viem'
-import { QMS_TESTNET, explorerAddressUrl, explorerTxUrl, qmsTestnet } from '../src/lib/qms-network.js'
-import type { BlockSummary, NetworkStatus, RecentBlocks, TransactionInfo, WalletInfo } from '../src/lib/qms-types.js'
+import { QMS_TESTNET, explorerAddressUrl, explorerBlockUrl, explorerTxUrl, qmsTestnet } from '../src/lib/qms-network.js'
+import type { BlockInfo, BlockSummary, FinalityStatus, NetworkStatus, RecentBlocks, TransactionInfo, WalletInfo } from '../src/lib/qms-types.js'
 import { timed } from './metrics.js'
 
 /**
@@ -141,6 +141,68 @@ export function getRecentBlocks(count = 20): Promise<RecentBlocks> {
   return blocksMemo(count, () => timed('getRecentBlocks', () => fetchBlocks(count), (r) => ({ rpcOk: r.ok, blocks: r.blocks.length, count })))
 }
 
+
+// ---------------------------------------------------------------------------------------------
+// Finality and individual block inspection
+// ---------------------------------------------------------------------------------------------
+const finalityMemo = memo<'finality', FinalityStatus>(3_000)
+
+async function readFinalizedNumber(): Promise<number> {
+  const block = await client.getBlock({ blockTag: 'finalized' })
+  return Number(block.number)
+}
+
+async function fetchFinality(): Promise<FinalityStatus> {
+  const checkedAt = now()
+  try {
+    const [head, safe, finalized] = await Promise.all([
+      probe.getBlockNumber(),
+      client.getBlock({ blockTag: 'safe' }),
+      client.getBlock({ blockTag: 'finalized' }),
+    ])
+    const safeBlock = Number(safe.number)
+    const finalizedBlock = Number(finalized.number)
+    return {
+      ok: true, checkedAt, latestBlock: Number(head), safeBlock, finalizedBlock,
+      blocksUntilFinality: Math.max(0, Number(head) - finalizedBlock),
+    }
+  } catch (e) {
+    return { ok: false, checkedAt, errorKind: 'rpc-error', error: `Finality tags could not be read from QMS RPC: ${errMsg(e)}` }
+  }
+}
+
+export const getFinalityStatus = (): Promise<FinalityStatus> =>
+  finalityMemo('finality', () => timed('getFinalityStatus', fetchFinality, (r) => ({ rpcOk: r.ok, finalizedBlock: r.finalizedBlock })))
+
+export async function getBlockInfo(identifier: string): Promise<BlockInfo> {
+  const value = typeof identifier === 'string' ? identifier.trim() : ''
+  const isNumber = /^\\d{1,16}$/.test(value)
+  const isBlockHash = isHash(value)
+  if (!isNumber && !isBlockHash) {
+    return { ok: false, errorKind: 'invalid-input', checkedAt: now(), error: 'Provide a block number or a 0x-prefixed 32-byte block hash.' }
+  }
+  try {
+    const block = isNumber
+      ? await client.getBlock({ blockNumber: BigInt(value) })
+      : await client.getBlock({ blockHash: value as `0x${string}` })
+    const finalizedBlock = await readFinalizedNumber().catch(() => undefined)
+    const number = Number(block.number)
+    return {
+      ok: true, found: true, checkedAt: now(), number, hash: block.hash ?? undefined,
+      parentHash: block.parentHash, timestamp: new Date(Number(block.timestamp) * 1000).toISOString(),
+      txCount: block.transactions.length, gasUsed: block.gasUsed.toString(), gasLimit: block.gasLimit.toString(),
+      finality: finalizedBlock === undefined ? 'unknown' : number <= finalizedBlock ? 'finalized' : 'unfinalized',
+      ...(finalizedBlock !== undefined ? { finalizedBlock } : {}),
+      explorerUrl: explorerBlockUrl(number),
+    }
+  } catch (e) {
+    if (hasError(e, TransactionNotFoundError)) {
+      return { ok: true, found: false, checkedAt: now(), explorerUrl: isNumber ? explorerBlockUrl(value) : undefined }
+    }
+    return { ok: false, errorKind: 'rpc-error', checkedAt: now(), error: `Block lookup failed: ${errMsg(e)}` }
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Wallet
 // ---------------------------------------------------------------------------------------------
@@ -239,6 +301,7 @@ export function getTransactionInfo(hash: string): Promise<TransactionInfo> {
         // Included in a block but no receipt returned (node lag): outcome is genuinely unknown, not "success".
         if (!receipt) return { ...common, status: 'unknown', blockNumber: Number(tx.blockNumber), blockTimestamp }
 
+        const finalizedBlock = await readFinalizedNumber().catch(() => undefined)
         const price = receipt.effectiveGasPrice
         return {
           ...common,
@@ -246,6 +309,8 @@ export function getTransactionInfo(hash: string): Promise<TransactionInfo> {
           contractAddress: receipt.contractAddress ?? null,
           blockNumber: Number(receipt.blockNumber),
           blockTimestamp,
+          finality: finalizedBlock === undefined ? 'unknown' : Number(receipt.blockNumber) <= finalizedBlock ? 'finalized' : 'unfinalized',
+          ...(finalizedBlock !== undefined ? { finalizedBlock } : {}),
           gasUsed: receipt.gasUsed.toString(),
           // Fee and gas price come only from the receipt (actual execution), never from the unsigned request.
           gasPriceGwei: price !== undefined ? formatGwei(price) : undefined,
