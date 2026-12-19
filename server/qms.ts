@@ -154,20 +154,31 @@ async function readFinalizedNumber(): Promise<number> {
 
 async function fetchFinality(): Promise<FinalityStatus> {
   const checkedAt = now()
-  try {
-    const [head, safe, finalized] = await Promise.all([
-      probe.getBlockNumber(),
-      client.getBlock({ blockTag: 'safe' }),
-      client.getBlock({ blockTag: 'finalized' }),
-    ])
-    const safeBlock = Number(safe.number)
-    const finalizedBlock = Number(finalized.number)
-    return {
-      ok: true, checkedAt, latestBlock: Number(head), safeBlock, finalizedBlock,
-      blocksUntilFinality: Math.max(0, Number(head) - finalizedBlock),
-    }
-  } catch (e) {
-    return { ok: false, checkedAt, errorKind: 'rpc-error', error: `Finality tags could not be read from QMS RPC: ${errMsg(e)}` }
+  const [headResult, safeResult, finalizedResult] = await Promise.allSettled([
+    probe.getBlockNumber(),
+    client.getBlock({ blockTag: 'safe' }),
+    client.getBlock({ blockTag: 'finalized' }),
+  ])
+  const latestBlock = headResult.status === 'fulfilled' ? Number(headResult.value) : undefined
+  const safeBlock = safeResult.status === 'fulfilled' ? Number(safeResult.value.number) : undefined
+  const finalizedBlock = finalizedResult.status === 'fulfilled' ? Number(finalizedResult.value.number) : undefined
+  const warnings = [
+    ...(headResult.status === 'rejected' ? [`latest: ${errMsg(headResult.reason)}`] : []),
+    ...(safeResult.status === 'rejected' ? [`safe: ${errMsg(safeResult.reason)}`] : []),
+    ...(finalizedResult.status === 'rejected' ? [`finalized: ${errMsg(finalizedResult.reason)}`] : []),
+  ]
+  if (latestBlock === undefined && safeBlock === undefined && finalizedBlock === undefined) {
+    return { ok: false, checkedAt, errorKind: 'rpc-error', error: `All QMS finality reads failed: ${warnings.join('; ')}` }
+  }
+  return {
+    ok: true, checkedAt,
+    ...(latestBlock !== undefined ? { latestBlock } : {}),
+    ...(safeBlock !== undefined ? { safeBlock } : {}),
+    ...(finalizedBlock !== undefined ? { finalizedBlock } : {}),
+    ...(latestBlock !== undefined && finalizedBlock !== undefined
+      ? { blocksUntilFinality: Math.max(0, latestBlock - finalizedBlock) }
+      : {}),
+    ...(warnings.length ? { warnings } : {}),
   }
 }
 
