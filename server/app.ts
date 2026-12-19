@@ -2,7 +2,7 @@ import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
 import type { ApiStatus } from '../src/lib/qms-types.js'
 import { GEMINI_MODEL, chatBodySchema, chatStream, geminiConfigured } from './chat.js'
 import { log } from './metrics.js'
-import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata } from './explorer.js'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders } from './explorer.js'
 import { MAX_BLOCKS, MIN_BLOCKS, getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
 import { PROD, acquireChatSlot, checkRate, clientKey, originPolicy, readJsonBody, type Bucket } from './protect.js'
 
