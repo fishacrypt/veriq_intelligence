@@ -45,6 +45,7 @@ export interface FinalityStatus {
   safeBlock?: number
   finalizedBlock?: number
   blocksUntilFinality?: number
+  warnings?: string[]
   errorKind?: ErrorKind
   error?: string
 }
