@@ -100,6 +100,8 @@ export interface TransactionInfo {
   fee?: string
   logCount?: number
   methodSelector?: string | null
+  inputData?: string
+  logs?: { address: string; topics: string[]; data: string; logIndex: number | null }[]
   nonce?: number
   explorerUrl?: string
   checkedAt: string
