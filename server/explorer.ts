@@ -193,7 +193,7 @@ export async function searchTokenDirectory(input: string) {
 
 /** Search QMSScan's verified smart-contract directory. This is an explorer index, not an official project registry. */
 export async function searchVerifiedContracts(input: string, cursor?: string) {
-  const query = input.trim().replace(/\\s+/g, ' ').slice(0, 80)
+  const query = input.trim().replace(/\s+/g, ' ').slice(0, 80)
   const checkedAt = now()
   if (query.length < 2) return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, errorKind: 'invalid-input' as const, error: 'Enter at least two characters to search verified contract names.' }
   try {
