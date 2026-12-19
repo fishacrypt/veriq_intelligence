@@ -130,7 +130,7 @@ async function runGemini(messages: Msg[], intent: Intent, emit: Emit, signal: Ab
       switch (part.type) {
         case 'text-delta':
           firstTokenMs ??= Math.round(performance.now() - t0)
-          emit({ type: 'text', text: part.text })
+          textLength += part.text.length\n          emit({ type: 'text', text: part.text })
           break
         case 'tool-call':
           toolCalls++
