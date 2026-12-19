@@ -24,12 +24,12 @@ function amount(raw: string | number | null | undefined, decimals: number | null
   try { return formatUnits(BigInt(raw), Number.isInteger(decimals) && Number(decimals) >= 0 && Number(decimals) <= 255 ? Number(decimals) : 0) } catch { return null }
 }
 
-export async function getAddressActivity(input: string, page = 1): Promise<ExplorerResult<any>> {
+export async function getAddressActivity(input: string, cursor?: string): Promise<ExplorerResult<any>> {
   const address = validAddress(input)
   const checkedAt = now()
-  if (!address || !Number.isInteger(page) || page < 1 || page > MAX_PAGE) return { ok: false, checkedAt, source: 'QMSScan indexed explorer', errorKind: 'invalid-input', error: 'Provide a valid address and a page from 1 to 100.' }
+  if (!address || (cursor && cursor.length > 2000)) return { ok: false, checkedAt, source: 'QMSScan indexed explorer', errorKind: 'invalid-input', error: 'Provide a valid address and a valid pagination cursor.' }
   try {
-    const data = await getJson(`/addresses/${address}/transactions`)
+    const params = cursor ? JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) : null\n    const query = params && typeof params === 'object' ? `?${new URLSearchParams(params)}` : ''\n    const data = await getJson(`/addresses/${address}/transactions${query}`)
     const items = (Array.isArray(data.items) ? data.items : []).map((tx: any) => ({
       hash: tx.hash ?? null,
       timestamp: tx.timestamp ?? null,
@@ -45,18 +45,18 @@ export async function getAddressActivity(input: string, page = 1): Promise<Explo
       explorerUrl: tx.hash ? `${QMS_TESTNET.explorerUrl}/tx/${tx.hash}` : null,
     }))
     const totalPages = Number(data.total_pages ?? 1)
-    return { ok: true, checkedAt, source: 'QMSScan indexed explorer', address, page, items, nextPage: page < totalPages && items.length ? page + 1 : null }
+    return { ok: true, checkedAt, source: 'QMSScan indexed explorer', address, items, nextPage: data.next_page_params ? Buffer.from(JSON.stringify(data.next_page_params)).toString('base64url') : null }
   } catch (e) {
     return { ok: false, checkedAt, source: 'QMSScan indexed explorer', address, page, errorKind: 'explorer-error', error: e instanceof Error ? e.message : 'Address activity lookup failed.' }
   }
 }
 
-export async function getAddressTokenTransfers(input: string, page = 1): Promise<ExplorerResult<any>> {
+export async function getAddressTokenTransfers(input: string, cursor?: string): Promise<ExplorerResult<any>> {
   const address = validAddress(input)
   const checkedAt = now()
-  if (!address || !Number.isInteger(page) || page < 1 || page > MAX_PAGE) return { ok: false, checkedAt, source: 'QMSScan indexed explorer', errorKind: 'invalid-input', error: 'Provide a valid address and a page from 1 to 100.' }
+  if (!address || (cursor && cursor.length > 2000)) return { ok: false, checkedAt, source: 'QMSScan indexed explorer', errorKind: 'invalid-input', error: 'Provide a valid address and a valid pagination cursor.' }
   try {
-    const data = await getJson(`/addresses/${address}/token-transfers`)
+    const params = cursor ? JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) : null\n    const query = params && typeof params === 'object' ? `?${new URLSearchParams(params)}` : ''\n    const data = await getJson(`/addresses/${address}/token-transfers${query}`)
     const items = (Array.isArray(data.items) ? data.items : []).map((entry: any) => {
       const token = entry.token ?? {}
       return {
