@@ -153,7 +153,7 @@ export async function getTokenHolders(input: string, cursor?: string) {
     const query = params ? `?${new URLSearchParams(params)}` : ''
     const data = await getJson(`/tokens/${address}/holders${query}`)
     const items = (Array.isArray(data.items) ? data.items : []).slice(0, 50).map((holder: any) => ({
-      address: holder.address_hash?.hash ?? holder.address?.hash ?? (typeof holder.address_hash === 'string' ? holder.address_hash : null),
+      address: holder.address?.hash ?? holder.address_hash?.hash ?? (typeof holder.address_hash === 'string' ? holder.address_hash : null),
       name: holder.address?.name ?? null,
       isContract: holder.address?.is_contract ?? null,
       isVerified: holder.address_hash?.is_verified ?? holder.address?.is_verified ?? null,
