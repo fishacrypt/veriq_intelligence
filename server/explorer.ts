@@ -120,6 +120,7 @@ export async function getContractMetadata(input: string) {
       optimizationEnabled: data.optimization_enabled ?? null,
       evmVersion: data.evm_version ?? null,
       abiAvailable: Array.isArray(data.abi),
+      verifiedAbi: data.is_verified && Array.isArray(data.abi) ? data.abi.slice(0, 300) : null,
       explorerUrl: explorerAddressUrl(address),
     }
   } catch (e) {
