@@ -20,6 +20,7 @@ export interface Intent {
   tokenActivity: boolean
   tokenMetadata: boolean
   tokenHolders: boolean
+  tokenDirectory: boolean
   contractMetadata: boolean
   finality: boolean
   blockIdentifier: string | null
