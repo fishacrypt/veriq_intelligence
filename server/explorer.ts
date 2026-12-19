@@ -189,3 +189,39 @@ export async function searchTokenDirectory(input: string) {
     return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, query, errorKind: 'explorer-error' as const, error: e instanceof Error ? e.message : 'Token directory search failed.' }
   }
 }
+
+
+/** Search QMSScan's verified smart-contract directory. This is an explorer index, not an official project registry. */
+export async function searchVerifiedContracts(input: string, cursor?: string) {
+  const query = input.trim().replace(/\\s+/g, ' ').slice(0, 80)
+  const checkedAt = now()
+  if (query.length < 2) return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, errorKind: 'invalid-input' as const, error: 'Enter at least two characters to search verified contract names.' }
+  try {
+    const params = new URLSearchParams({ q: query })
+    const paging = parseCursor(cursor)
+    if (paging) for (const [key, value] of Object.entries(paging)) params.set(key, value)
+    const data = await getJson(`/smart-contracts?${params}`)
+    const items = (Array.isArray(data.items) ? data.items : []).slice(0, 50).map((entry: any) => {
+      const addressInfo = entry.address_hash ?? entry.address ?? {}
+      const address = typeof addressInfo === 'string' ? addressInfo : addressInfo.hash ?? null
+      const tags = Array.isArray(addressInfo.public_tags) ? addressInfo.public_tags.map((tag: any) => ({
+        label: tag.label ?? null,
+        displayName: tag.display_name ?? null,
+        slug: tag.slug ?? null,
+      })) : []
+      return {
+        address,
+        name: addressInfo.name ?? entry.name ?? null,
+        implementationName: addressInfo.implementation_name ?? null,
+        compilerVersion: entry.compiler_version ?? null,
+        language: entry.language ?? null,
+        verifiedAt: entry.verified_at ?? null,
+        publicTags: tags,
+        explorerUrl: address ? explorerAddressUrl(address) : null,
+      }
+    })
+    return { ok: true, checkedAt, source: 'QMSScan indexed explorer' as const, query, items, nextPage: encodeCursor(data.next_page_params) }
+  } catch (e) {
+    return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, query, errorKind: 'explorer-error' as const, error: e instanceof Error ? e.message : 'Verified contract search failed.' }
+  }
+}
