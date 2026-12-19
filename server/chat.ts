@@ -79,7 +79,7 @@ function liveContext(intent: Intent, results: LiveResult[]): string {
 // ---------------------------------------------------------------------------------------------
 function verifiedStaticAnswer(question: string): string | null {
   const q = question.toLowerCase()
-  if (/\\b(test\\s*qms|qms\\s*(test)?net\\s*(token|coin)|get\\s*(some\\s*)?(test\\s*)?qms|obtain\\s*(some\\s*)?(test\\s*)?qms|faucet|free\\s*qms)\\b/.test(q)) {
+  if (/\b(test\s*qms|qms\s*(test)?net\s*(token|coin)|get\s*(some\s*)?(test\s*)?qms|obtain\s*(some\s*)?(test\s*)?qms|faucet|free\s*qms)\b/.test(q)) {
     return `To get test QMS:
 
 1. Open the QMS Testnet faucet: ${QMS_FACTS.faucet}
@@ -88,11 +88,11 @@ function verifiedStaticAnswer(question: string): string | null {
 
 Make sure your wallet is connected to QMS Testnet (chain ID ${QMS_FACTS.chainId}). Test QMS is for testing and has no real-world value.`
   }
-  if (/\\b(chain\\s*id|network\\s*id)\\b/.test(q)) return `QMS Testnet chain ID: ${QMS_FACTS.chainId}. RPC: ${QMS_FACTS.rpc}. Explorer: ${QMS_FACTS.explorer}.`
-  if (/\\b(explorer|qmscan)\\b/.test(q)) return `Use the QMS Testnet explorer to inspect transactions, addresses and blocks: ${QMS_FACTS.explorer}`
-  if (/\\b(rpc|endpoint)\\b/.test(q)) return `QMS Testnet RPC endpoint: ${QMS_FACTS.rpc}`
-  if (/\\b(native\\s*(token|currency)|gas\\s*token)\\b/.test(q)) return `The native gas currency on QMS Testnet is QMS. It uses ${QMS_FACTS.nativeCurrency}. The network chain ID is ${QMS_FACTS.chainId}.`
-  if (/\\b(documentation|docs)\\b/.test(q)) return 'QMS documentation: https://docs.qms.finance/'
+  if (/\b(chain\s*id|network\s*id)\b/.test(q)) return `QMS Testnet chain ID: ${QMS_FACTS.chainId}. RPC: ${QMS_FACTS.rpc}. Explorer: ${QMS_FACTS.explorer}.`
+  if (/\b(explorer|qmscan)\b/.test(q)) return `Use the QMS Testnet explorer to inspect transactions, addresses and blocks: ${QMS_FACTS.explorer}`
+  if (/\b(rpc|endpoint)\b/.test(q)) return `QMS Testnet RPC endpoint: ${QMS_FACTS.rpc}`
+  if (/\b(native\s*(token|currency)|gas\s*token)\b/.test(q)) return `The native gas currency on QMS Testnet is QMS. It uses ${QMS_FACTS.nativeCurrency}. The network chain ID is ${QMS_FACTS.chainId}.`
+  if (/\b(documentation|docs)\b/.test(q)) return 'QMS documentation: https://docs.qms.finance/'
   return null
 }
 
@@ -125,12 +125,14 @@ async function runGemini(messages: Msg[], intent: Intent, emit: Emit, signal: Ab
   let steps = 0
   let toolCalls = 0
   let failed = false
+  let textLength = 0
   try {
     for await (const part of result.fullStream) {
       switch (part.type) {
         case 'text-delta':
           firstTokenMs ??= Math.round(performance.now() - t0)
-          textLength += part.text.length\n          emit({ type: 'text', text: part.text })
+          textLength += part.text.length\n          textLength += part.text.length
+          emit({ type: 'text', text: part.text })
           break
         case 'tool-call':
           toolCalls++
@@ -154,12 +156,22 @@ async function runGemini(messages: Msg[], intent: Intent, emit: Emit, signal: Ab
       }
     }
   } finally {
+    if (!signal.aborted && timeout.aborted && !textLength) {
+      failed = true
+      emit({ type: 'error', message: 'Gemini did not start generating before the 25-second limit. Please try again.' })
+    } else if (!signal.aborted && !textLength && !failed) {
+      failed = true
+      emit({ type: 'error', message: 'Gemini finished without returning any text. Please try again.' })
+    }
     log('chat', {
       mode: 'gemini',
       intent: intent.kind,
       prefetched: live.length,
       modelToolCalls: toolCalls,
-      modelSteps: steps,\n      outputChars: textLength,\n      timedOut: timeout.aborted,\n      clientAborted: signal.aborted,
+      modelSteps: steps,
+      outputChars: textLength,
+      timedOut: timeout.aborted,
+      clientAborted: signal.aborted,
       liveMs: Math.round(tLive - t0),
       firstTokenMs,
       totalMs: Math.round(performance.now() - t0),
@@ -249,7 +261,12 @@ export function chatStream(rawMessages: Msg[], signal: AbortSignal, onClose?: ()
         // Earlier turns are client-supplied, so they are untrusted too: withhold anything that looks like a secret.
         const messages = rawMessages.map((m) => (detectSecret(m.content) ? { ...m, content: '[message withheld: it may have contained a secret]' } : m))
         const intent = classify(last)
-        if (geminiConfigured()) await runGemini(messages, intent, emit, signal)
+        const instantAnswer = intent.kind === 'static' ? verifiedStaticAnswer(last) : null
+        if (instantAnswer) {
+          emit({ type: 'meta', mode: 'direct' })
+          emit({ type: 'text', text: instantAnswer })
+          log('chat', { mode: 'verified-static', intent: intent.kind, totalMs: 0, ok: true })
+        } else if (geminiConfigured()) await runGemini(messages, intent, emit, signal)
         else await runDirect(intent, emit)
       } catch (e) {
         emit({ type: 'error', message: safeError(e) })
