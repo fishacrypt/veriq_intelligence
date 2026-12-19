@@ -1,5 +1,5 @@
 import { tool } from 'ai'
-import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata } from './explorer.js'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders } from './explorer.js'
 import { z } from 'zod'
 import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
 import { MAX_BLOCKS, MIN_BLOCKS, getBlockInfo, getContractLogs, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTokenBalance, getTransactionInfo, getWalletInfo, readContractFunction, decodeTransactionCall, decodeTransactionEvents } from './qms.js'
@@ -52,6 +52,11 @@ export const veriqTools = {
     description: 'Read indexed QMS token metadata: name, symbol, decimals, total supply and reported holder count. No market price.',
     inputSchema: z.object({ address: z.string() }),
     execute: async ({ address }) => getTokenMetadata(address),
+  }),
+  getTokenHolders: tool({
+    description: 'Read the largest reported holders of a QMS token from QMSScan indexed holder data. This is not a complete on-chain proof of beneficial ownership; supports a pagination cursor.',
+    inputSchema: z.object({ address: z.string(), cursor: z.string().max(2000).optional() }),
+    execute: async ({ address, cursor }) => getTokenHolders(address, cursor),
   }),
   getContractMetadata: tool({
     description: 'Look up verified smart-contract metadata on QMSScan for a public QMS address. Use alongside direct RPC contract detection.',
