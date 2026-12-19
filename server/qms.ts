@@ -1,4 +1,4 @@
-import { BaseError, BlockNotFoundError, TransactionNotFoundError, TransactionReceiptNotFoundError, createPublicClient, formatEther, formatGwei, getAddress, http, isAddress, isHash } from 'viem'
+import { BaseError, BlockNotFoundError, TransactionNotFoundError, TransactionReceiptNotFoundError, createPublicClient, decodeEventLog, decodeFunctionData, formatEther, formatGwei, formatUnits, getAddress, http, isAddress, isHash, parseAbi, type Abi } from 'viem'
 import { QMS_TESTNET, explorerAddressUrl, explorerBlockUrl, explorerTxUrl, qmsTestnet } from '../src/lib/qms-network.js'
 import type { BlockInfo, BlockSummary, FinalityStatus, NetworkStatus, RecentBlocks, TransactionInfo, WalletInfo } from '../src/lib/qms-types.js'
 import { timed } from './metrics.js'
@@ -204,6 +204,127 @@ export async function getBlockInfo(identifier: string): Promise<BlockInfo> {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Additional read-only contract and transaction intelligence
+// ---------------------------------------------------------------------------------------------
+const erc20Abi = parseAbi([
+  'function balanceOf(address owner) view returns (uint256)',
+  'function decimals() view returns (uint8)',
+  'function symbol() view returns (string)',
+])
+
+function jsonSafe(value: unknown): unknown {
+  if (typeof value === 'bigint') return value.toString()
+  if (Array.isArray(value)) return value.map(jsonSafe)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, jsonSafe(item)]))
+  }
+  return value
+}
+
+export interface TokenBalanceInfo {
+  ok: boolean; checkedAt: string; token?: string; owner?: string; symbol?: string
+  decimals?: number; balance?: string; rawBalance?: string; explorerUrl?: string
+  errorKind?: 'invalid-input' | 'rpc-error'; error?: string
+}
+
+export async function getTokenBalance(tokenAddress: string, ownerAddress: string): Promise<TokenBalanceInfo> {
+  const checkedAt = now()
+  if (!isAddress(tokenAddress) || !isAddress(ownerAddress)) {
+    return { ok: false, checkedAt, errorKind: 'invalid-input', error: 'Provide valid token and owner addresses.' }
+  }
+  const token = getAddress(tokenAddress), owner = getAddress(ownerAddress)
+  try {
+    const [raw, decimals, symbol] = await Promise.all([
+      client.readContract({ address: token, abi: erc20Abi, functionName: 'balanceOf', args: [owner] }),
+      client.readContract({ address: token, abi: erc20Abi, functionName: 'decimals' }),
+      client.readContract({ address: token, abi: erc20Abi, functionName: 'symbol' }),
+    ])
+    return { ok: true, checkedAt, token, owner, symbol, decimals, rawBalance: raw.toString(), balance: formatUnits(raw, decimals), explorerUrl: explorerAddressUrl(token) }
+  } catch (e) {
+    return { ok: false, checkedAt, token, owner, errorKind: 'rpc-error', error: `ERC-20 balance read failed: ${errMsg(e)}` }
+  }
+}
+
+export interface ContractReadInfo {
+  ok: boolean; checkedAt: string; address?: string; functionName?: string; result?: unknown
+  errorKind?: 'invalid-input' | 'rpc-error'; error?: string
+}
+
+export async function readContractFunction(address: string, abiItems: string[], functionName: string, args: unknown[] = []): Promise<ContractReadInfo> {
+  const checkedAt = now()
+  if (!isAddress(address) || !Array.isArray(abiItems) || abiItems.length < 1 || abiItems.length > 30 || typeof functionName !== 'string' || functionName.length > 100 || !Array.isArray(args) || args.length > 20) {
+    return { ok: false, checkedAt, errorKind: 'invalid-input', error: 'Provide a valid contract address, up to 30 human-readable ABI entries, a function name and up to 20 arguments.' }
+  }
+  try {
+    const abi = parseAbi(abiItems)
+    const fn = abi.find((item) => item.type === 'function' && item.name === functionName && (item.stateMutability === 'view' || item.stateMutability === 'pure'))
+    if (!fn) return { ok: false, checkedAt, errorKind: 'invalid-input', error: 'Only functions explicitly declared view or pure in the supplied ABI can be called.' }
+    const result = await client.readContract({ address: getAddress(address), abi, functionName: functionName as never, args: args as never })
+    return { ok: true, checkedAt, address: getAddress(address), functionName, result: jsonSafe(result) }
+  } catch (e) {
+    return { ok: false, checkedAt, address, functionName, errorKind: 'rpc-error', error: `Read-only contract call failed: ${errMsg(e)}` }
+  }
+}
+
+export interface ContractLogsInfo {
+  ok: boolean; checkedAt: string; address?: string; fromBlock?: number; toBlock?: number
+  logs?: { blockNumber: string | null; transactionHash: string | null; logIndex: number | null; topics: string[]; data: string }[]
+  errorKind?: 'invalid-input' | 'rpc-error'; error?: string
+}
+
+export async function getContractLogs(address: string, fromBlock: number, toBlock: number): Promise<ContractLogsInfo> {
+  const checkedAt = now()
+  if (!isAddress(address) || !Number.isSafeInteger(fromBlock) || !Number.isSafeInteger(toBlock) || fromBlock < 0 || toBlock < fromBlock || toBlock - fromBlock > 2_000) {
+    return { ok: false, checkedAt, errorKind: 'invalid-input', error: 'Provide a valid contract address and a block range no wider than 2,000 blocks.' }
+  }
+  try {
+    const logs = await client.getLogs({ address: getAddress(address), fromBlock: BigInt(fromBlock), toBlock: BigInt(toBlock) })
+    return {
+      ok: true, checkedAt, address: getAddress(address), fromBlock, toBlock,
+      logs: logs.slice(0, 500).map((entry) => ({
+        blockNumber: entry.blockNumber?.toString() ?? null,
+        transactionHash: entry.transactionHash ?? null,
+        logIndex: entry.logIndex ?? null,
+        topics: [...entry.topics],
+        data: entry.data,
+      })),
+    }
+  } catch (e) {
+    return { ok: false, checkedAt, address, fromBlock, toBlock, errorKind: 'rpc-error', error: `Contract event query failed: ${errMsg(e)}` }
+  }
+}
+
+export async function decodeTransactionCall(hash: string, abiItems: string[]) {
+  const tx = await getTransactionInfo(hash)
+  if (!tx.ok || !tx.found || !tx.inputData || tx.inputData === '0x') return { ok: tx.ok, found: tx.found, error: tx.error ?? 'No contract call input data is available.', explorerUrl: tx.explorerUrl }
+  try {
+    const abi = parseAbi(abiItems)
+    const decoded = decodeFunctionData({ abi, data: tx.inputData as `0x${string}` })
+    return { ok: true, hash, functionName: decoded.functionName, args: jsonSafe(decoded.args), selector: tx.methodSelector, explorerUrl: tx.explorerUrl }
+  } catch (e) {
+    return { ok: false, hash, error: `Could not decode the call with the supplied ABI: ${errMsg(e)}`, methodSelector: tx.methodSelector, explorerUrl: tx.explorerUrl }
+  }
+}
+
+export async function decodeTransactionEvents(hash: string, abiItems: string[]) {
+  const tx = await getTransactionInfo(hash)
+  if (!tx.ok || !tx.found) return { ok: tx.ok, found: tx.found, error: tx.error ?? 'Transaction not found.', explorerUrl: tx.explorerUrl }
+  try {
+    const abi = parseAbi(abiItems)
+    const logs = tx.logs ?? []
+    const decoded = logs.flatMap((entry) => {
+      try {
+        const event = decodeEventLog({ abi, topics: entry.topics as [`0x${string}`, ...`0x${string}`[]], data: entry.data as `0x${string}`, strict: false })
+        return [{ address: entry.address, eventName: event.eventName, args: jsonSafe(event.args), logIndex: entry.logIndex }]
+      } catch { return [] }
+    })
+    return { ok: true, hash, decodedEvents: decoded, unmatchedLogs: logs.length - decoded.length, explorerUrl: tx.explorerUrl }
+  } catch (e) {
+    return { ok: false, hash, error: `Could not decode transaction events with the supplied ABI: ${errMsg(e)}`, explorerUrl: tx.explorerUrl }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Wallet
 // ---------------------------------------------------------------------------------------------
 export const looksLikeAddress = (v: string) => /^0x[a-fA-F0-9]{40}$/.test(v)
@@ -279,7 +400,7 @@ export function getTransactionInfo(hash: string): Promise<TransactionInfo> {
           from: tx.from,
           to: tx.to,
           value: formatEther(tx.value),
-          methodSelector: hasInput ? tx.input.slice(0, 10) : null,
+          methodSelector: hasInput ? tx.input.slice(0, 10) : null,\n          inputData: tx.input,
           nonce: tx.nonce,
           explorerUrl: explorerTxUrl(txHash),
         } satisfies TransactionInfo
@@ -315,7 +436,7 @@ export function getTransactionInfo(hash: string): Promise<TransactionInfo> {
           // Fee and gas price come only from the receipt (actual execution), never from the unsigned request.
           gasPriceGwei: price !== undefined ? formatGwei(price) : undefined,
           fee: price !== undefined ? formatEther(receipt.gasUsed * price) : undefined,
-          logCount: receipt.logs.length,
+          logCount: receipt.logs.length,\n          logs: receipt.logs.map((entry) => ({ address: entry.address, topics: [...entry.topics], data: entry.data, logIndex: entry.logIndex })),
         }
       } catch (e) {
         return { ok: false, errorKind: 'rpc-error', hash: txHash, checkedAt: now(), error: `RPC error, transaction could not be read: ${errMsg(e)}` }
