@@ -288,6 +288,20 @@ function describe(r: LiveResult): string {
     if (!d.ok) return `Token profile lookup failed: ${d.error ?? 'unknown error'}`
     return `QMSScan indexed token profile for ${d.address}: ${d.name ?? 'name unavailable'} (${d.symbol ?? 'symbol unavailable'}); decimals ${d.decimals ?? 'unavailable'}; total supply ${d.totalSupply ?? 'unavailable'}; token type ${d.tokenType ?? 'unavailable'}; reported holders ${d.holdersCount ?? 'unavailable'}. Market price is not supplied. ${d.explorerUrl ?? ''}`
   }
+  if (r.name === 'searchTokenDirectory') {
+    const data = r.output as { ok: boolean; query?: string; items?: any[]; error?: string }
+    if (!data.ok) return `QMSScan token directory search failed: ${data.error ?? 'unknown error'}`
+    if (!data.items?.length) return `QMSScan returned no indexed ERC-20 token matches for "${data.query}". This is not proof that no such token exists on QMS Testnet.`
+    const rows = data.items.slice(0, 20).map((x: any) => `- ${x.name ?? 'Name unavailable'} (${x.symbol ?? 'symbol unavailable'}) | ${x.address ?? 'address unavailable'} | decimals ${x.decimals ?? 'unavailable'} | reported holders ${x.reportedHolders ?? 'unavailable'} | ${x.explorerUrl ?? ''}`)
+    return `QMSScan indexed ERC-20 directory results for "${data.query}":\n${rows.join('\n')}`
+  }
+  if (r.name === 'getTokenHolders') {
+    const data = r.output as { ok: boolean; address?: string; items?: any[]; nextPage?: string | null; error?: string }
+    if (!data.ok) return `Token holder lookup failed: ${data.error ?? 'unknown error'}`
+    if (!data.items?.length) return `QMSScan returned no holder records on this page for ${data.address}. This does not establish that the token has no holders.`
+    const rows = data.items.slice(0, 20).map((x: any, index: number) => `- #${index + 1}: ${x.address ?? 'holder address unavailable'} | indexed raw balance ${x.rawBalance ?? 'unavailable'} | contract ${x.isContract === null ? 'unknown' : x.isContract ? 'yes' : 'no'} | verified ${x.isVerified === null ? 'unknown' : x.isVerified ? 'yes' : 'no'}`)
+    return `QMSScan indexed holder records for ${data.address} (raw token units; not normalized because holder decimals were not confirmed):\n${rows.join('\n')}${data.nextPage ? '\nMore records are available using the returned pagination cursor.' : ''} Holder rankings are explorer-indexed balances, not proof of beneficial ownership.`
+  }
   if (r.name === 'getContractMetadata') {
     const data = r.output as { ok: boolean; address?: string; isVerified?: boolean; name?: string | null; compilerVersion?: string | null; abiAvailable?: boolean; explorerUrl?: string; error?: string }
     if (!data.ok) return `Contract metadata unavailable: ${data.error ?? 'unknown error'}`
