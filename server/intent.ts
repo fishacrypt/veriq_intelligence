@@ -82,7 +82,12 @@ export function classify(text: string): Intent {
   const blockLive = BLOCK_Q.test(lower) && BLOCK_LIVE.test(lower)
   const netLive = NET_CORE.test(lower) && LIVE_WORDS.test(lower)
   const activity = ACTIVITY.test(lower)
-  const finality = FINALITY.test(lower)
+  // Explanatory questions about protocol concepts (e.g. "Explain how QMS combines
+  // PoUW with post-quantum finality") must reach Gemini, not be mistaken for a
+  // request for the current finality height. Explicit live-state verbs still win.
+  const conceptual = /\\b(explain|define|what is|what are|what does|how does|how do|how .*\\b(work|combine|differ|relate|function))\\b/.test(lower)
+  const explicitLiveLookup = /\\b(current|latest|right now|currently|at the moment|live|status|lookup|check|fetch|show|get|read|inspect)\\b/.test(lower)
+  const finality = FINALITY.test(lower) && !(conceptual && !explicitLiveLookup)
   const blockMatch = text.match(BLOCK_LOOKUP)
   const blockIdentifier = blockMatch?.[1] ?? (blockHashMatch?.[1] ?? null)
   const network = blockLive || netLive || activity || LATENCY.test(lower) || finality || blockIdentifier !== null
