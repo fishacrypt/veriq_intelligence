@@ -6,7 +6,7 @@ import type { BlockInfo, ChatEvent, FinalityStatus, NetworkStatus, RecentBlocks,
 import { classify, detectSecret, type Intent } from './intent.js'
 import { log } from './metrics.js'
 import { getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
-import { getAddressActivity, getAddressTokenTransfers, getContractMetadata } from './explorer.js'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata } from './explorer.js'
 import { veriqTools } from './tools.js'
 
 export const GEMINI_MODEL = process.env.VERIQ_MODEL || 'gemini-3.8-flash'
@@ -58,6 +58,7 @@ async function gatherLive(intent: Intent, emit: Emit): Promise<LiveResult[]> {
     jobs.push({ name: 'getWalletInfo', input: { address }, run: () => getWalletInfo(address) })
     if (intent.addressActivity) jobs.push({ name: 'getAddressActivity', input: { address }, run: () => getAddressActivity(address) })
     if (intent.tokenActivity) jobs.push({ name: 'getAddressTokenTransfers', input: { address }, run: () => getAddressTokenTransfers(address) })
+    if (intent.tokenMetadata) jobs.push({ name: 'getTokenMetadata', input: { address }, run: () => getTokenMetadata(address) })
     if (intent.contractMetadata) jobs.push({ name: 'getContractMetadata', input: { address }, run: () => getContractMetadata(address) })
   }
   if (intent.network && !intent.blockIdentifier && !intent.finality && intent.hashes.length === 0) jobs.push({ name: 'getNetworkStatus', input: {}, run: () => getNetworkStatus() })
@@ -276,6 +277,11 @@ function describe(r: LiveResult): string {
       ? `- ${x.direction}: ${x.hash ?? 'hash unavailable'} | ${x.status ?? 'status unknown'} | block ${x.blockNumber ?? 'unknown'} | ${x.value ?? 'value unavailable'} QMS | fee ${x.fee ?? 'unavailable'} QMS | ${x.timestamp ?? 'time unavailable'}`
       : `- ${x.direction}: ${x.amount ?? 'amount unavailable'} ${x.symbol ?? x.token ?? 'token'} | ${x.tokenAddress ?? 'token address unavailable'} | tx ${x.transactionHash ?? 'hash unavailable'} | ${x.timestamp ?? 'time unavailable'}`)
     return `${r.name === 'getAddressActivity' ? 'Indexed address transactions' : 'Indexed ERC-20 transfers'} for ${data.address} (QMSScan):\n${rows.join('\n')}${data.nextPage ? '\nMore results are available using the returned cursor.' : ''}`
+  }
+  if (r.name === 'getTokenMetadata') {
+    const d = r.output as { ok: boolean; address?: string; name?: string | null; symbol?: string | null; decimals?: number | null; totalSupply?: string | null; holdersCount?: number | string | null; explorerUrl?: string; error?: string }
+    if (!d.ok) return `Token profile lookup failed: ${d.error ?? 'unknown error'}`
+    return `QMSScan indexed token profile for ${d.address}: ${d.name ?? 'name unavailable'} (${d.symbol ?? 'symbol unavailable'}); decimals ${d.decimals ?? 'unavailable'}; total supply ${d.totalSupply ?? 'unavailable'}; reported holders ${d.holdersCount ?? 'unavailable'}. Market price is not supplied. ${d.explorerUrl ?? ''}`
   }
   if (r.name === 'getContractMetadata') {
     const data = r.output as { ok: boolean; address?: string; isVerified?: boolean; name?: string | null; compilerVersion?: string | null; abiAvailable?: boolean; explorerUrl?: string; error?: string }
