@@ -16,6 +16,8 @@ export interface Intent {
   malformed: string[]
   network: boolean
   activity: boolean
+  finality: boolean
+  blockIdentifier: string | null
   blockCount: number
   secret: boolean
 }
@@ -73,7 +75,11 @@ export function classify(text: string): Intent {
   const blockLive = BLOCK_Q.test(lower) && BLOCK_LIVE.test(lower)
   const netLive = NET_CORE.test(lower) && LIVE_WORDS.test(lower)
   const activity = ACTIVITY.test(lower)
-  const network = blockLive || netLive || activity || LATENCY.test(lower)
+  const finality = FINALITY.test(lower)
+  const blockMatch = text.match(BLOCK_LOOKUP)
+  const blockHashMatch = text.match(BLOCK_HASH)
+  const blockIdentifier = blockMatch?.[1] ?? (blockHashMatch?.[1] ?? null)
+  const network = blockLive || netLive || activity || LATENCY.test(lower) || finality
 
   const m = lower.match(/last\s+(\d{1,3})\s+blocks/)
   const blockCount = Math.min(50, Math.max(2, m ? Number(m[1]) : 10))
@@ -84,5 +90,5 @@ export function classify(text: string): Intent {
   else if (STATIC.test(lower) || text.trim().length < 16) kind = 'static'
   else kind = 'unknown'
 
-  return { kind, hashes, addresses, malformed, network, activity, blockCount, secret: detectSecret(text) }
+  return { kind, hashes, addresses, malformed, network, activity, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
 }
