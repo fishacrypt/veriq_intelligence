@@ -1,0 +1,128 @@
+import { formatUnits, getAddress, isAddress } from 'viem'
+import { QMS_TESTNET, explorerAddressUrl } from '../src/lib/qms-network.js'
+
+const API = 'https://testnet.qmsscan.io/api/v2'
+const now = () => new Date().toISOString()
+
+type ExplorerResult<T> = {
+  ok: boolean
+  checkedAt: string
+  source: 'QMSScan indexed explorer'
+  address?: string
+  items?: T[]
+  nextPage?: string | null
+  error?: string
+  errorKind?: 'invalid-input' | 'explorer-error'
+}
+
+async function getJson(path: string): Promise<any> {
+  const response = await fetch(`${API}${path}`, {
+    headers: { accept: 'application/json' },
+    signal: AbortSignal.timeout(7000),
+  })
+  if (!response.ok) throw new Error(`Explorer returned HTTP ${response.status}`)
+  return response.json()
+}
+
+function validAddress(value: string): string | null {
+  if (!isAddress(value)) return null
+  try { return getAddress(value) } catch { return null }
+}
+
+function parseCursor(cursor?: string): Record<string, string> | null {
+  if (!cursor) return null
+  if (cursor.length > 2000) throw new Error('Pagination cursor is too long.')
+  const parsed: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid pagination cursor.')
+  return Object.fromEntries(Object.entries(parsed).filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value)).map(([key, value]) => [key, String(value)]))
+}
+
+function encodeCursor(value: unknown): string | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  return Buffer.from(JSON.stringify(value)).toString('base64url')
+}
+
+function amount(raw: string | number | null | undefined, decimals: number | null | undefined): string | null {
+  if (raw == null) return null
+  const places = Number.isInteger(decimals) && Number(decimals) >= 0 && Number(decimals) <= 255 ? Number(decimals) : 0
+  try { return formatUnits(BigInt(raw), places) } catch { return null }
+}
+
+export async function getAddressActivity(input: string, cursor?: string): Promise<ExplorerResult<any>> {
+  const address = validAddress(input)
+  const checkedAt = now()
+  if (!address) return { ok: false, checkedAt, source: 'QMSScan indexed explorer', errorKind: 'invalid-input', error: 'Provide a valid QMS address.' }
+  try {
+    const params = parseCursor(cursor)
+    const query = params ? `?${new URLSearchParams(params)}` : ''
+    const data = await getJson(`/addresses/${address}/transactions${query}`)
+    const items = (Array.isArray(data.items) ? data.items : []).slice(0, 50).map((tx: any) => ({
+      hash: tx.hash ?? null,
+      timestamp: tx.timestamp ?? null,
+      status: tx.status ?? (tx.result === 'success' ? 'success' : 'unknown'),
+      method: tx.method ?? null,
+      from: tx.from?.hash ?? null,
+      to: tx.to?.hash ?? null,
+      value: amount(tx.value, 18),
+      fee: tx.fee?.value != null ? amount(tx.fee.value, 18) : null,
+      gasUsed: tx.gas_used ?? null,
+      blockNumber: tx.block_number ?? tx.blockNumber ?? tx.block?.height ?? (typeof tx.block === 'number' || typeof tx.block === 'string' ? tx.block : null),
+      direction: tx.from?.hash?.toLowerCase() === address.toLowerCase() ? 'outgoing' : tx.to?.hash?.toLowerCase() === address.toLowerCase() ? 'incoming' : 'interaction',
+      explorerUrl: tx.hash ? `${QMS_TESTNET.explorerUrl}/tx/${tx.hash}` : null,
+    }))
+    return { ok: true, checkedAt, source: 'QMSScan indexed explorer', address, items, nextPage: encodeCursor(data.next_page_params) }
+  } catch (e) {
+    return { ok: false, checkedAt, source: 'QMSScan indexed explorer', address, errorKind: 'explorer-error', error: e instanceof Error ? e.message : 'Address activity lookup failed.' }
+  }
+}
+
+export async function getAddressTokenTransfers(input: string, cursor?: string): Promise<ExplorerResult<any>> {
+  const address = validAddress(input)
+  const checkedAt = now()
+  if (!address) return { ok: false, checkedAt, source: 'QMSScan indexed explorer', errorKind: 'invalid-input', error: 'Provide a valid QMS address.' }
+  try {
+    const params = parseCursor(cursor)
+    const query = params ? `?${new URLSearchParams(params)}` : ''
+    const data = await getJson(`/addresses/${address}/token-transfers${query}`)
+    const items = (Array.isArray(data.items) ? data.items : []).slice(0, 50).map((entry: any) => {
+      const token = entry.token ?? {}
+      return {
+        transactionHash: entry.tx_hash ?? entry.transaction_hash ?? entry.transaction?.hash ?? null,
+        blockNumber: entry.block_number ?? entry.blockNumber ?? null,
+        timestamp: entry.timestamp ?? null,
+        from: entry.from?.hash ?? null,
+        to: entry.to?.hash ?? null,
+        token: token.name ?? token.symbol ?? null,
+        symbol: token.symbol ?? null,
+        tokenAddress: token.address ?? null,
+        decimals: token.decimals ?? null,
+        amount: amount(entry.total?.value ?? entry.amount, token.decimals),
+        direction: entry.from?.hash?.toLowerCase() === address.toLowerCase() ? 'outgoing' : 'incoming',
+      }
+    })
+    return { ok: true, checkedAt, source: 'QMSScan indexed explorer', address, items, nextPage: encodeCursor(data.next_page_params) }
+  } catch (e) {
+    return { ok: false, checkedAt, source: 'QMSScan indexed explorer', address, errorKind: 'explorer-error', error: e instanceof Error ? e.message : 'Token transfer lookup failed.' }
+  }
+}
+
+export async function getContractMetadata(input: string) {
+  const address = validAddress(input)
+  const checkedAt = now()
+  if (!address) return { ok: false, checkedAt, source: 'QMSScan indexed explorer', errorKind: 'invalid-input' as const, error: 'Provide a valid QMS address.' }
+  try {
+    const data = await getJson(`/smart-contracts/${address}`)
+    return {
+      ok: true, checkedAt, source: 'QMSScan indexed explorer', address,
+      isVerified: Boolean(data.is_verified),
+      name: data.name ?? null,
+      compilerVersion: data.compiler_version ?? null,
+      optimizationEnabled: data.optimization_enabled ?? null,
+      evmVersion: data.evm_version ?? null,
+      abiAvailable: Array.isArray(data.abi),
+      explorerUrl: explorerAddressUrl(address),
+    }
+  } catch (e) {
+    return { ok: false, checkedAt, source: 'QMSScan indexed explorer', address, errorKind: 'explorer-error' as const, error: e instanceof Error ? e.message : 'Contract metadata lookup failed.' }
+  }
+}

@@ -1,4 +1,5 @@
 import { tool } from 'ai'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata } from './explorer.js'
 import { z } from 'zod'
 import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
 import { MAX_BLOCKS, MIN_BLOCKS, getBlockInfo, getContractLogs, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTokenBalance, getTransactionInfo, getWalletInfo, readContractFunction, decodeTransactionCall, decodeTransactionEvents } from './qms.js'
@@ -36,6 +37,21 @@ export const veriqTools = {
     description: 'Look up a PUBLIC wallet address on QMS Testnet: QMS balance, transaction count and whether it is a contract.',
     inputSchema: z.object({ address: z.string().describe('0x-prefixed public address copied from the user message') }),
     execute: async ({ address }) => getWalletInfo(address),
+  }),
+  getAddressActivity: tool({
+    description: 'Read recent incoming and outgoing QMS address transactions from the indexed QMSScan explorer. This is indexed explorer data, not a direct RPC enumeration. Supports a returned pagination cursor.',
+    inputSchema: z.object({ address: z.string(), cursor: z.string().max(2000).optional() }),
+    execute: async ({ address, cursor }) => getAddressActivity(address, cursor),
+  }),
+  getAddressTokenTransfers: tool({
+    description: 'Read ERC-20 token transfers for a public QMS address from QMSScan indexed explorer data. Supports a returned pagination cursor.',
+    inputSchema: z.object({ address: z.string(), cursor: z.string().max(2000).optional() }),
+    execute: async ({ address, cursor }) => getAddressTokenTransfers(address, cursor),
+  }),
+  getContractMetadata: tool({
+    description: 'Look up verified smart-contract metadata on QMSScan for a public QMS address. Use alongside direct RPC contract detection.',
+    inputSchema: z.object({ address: z.string() }),
+    execute: async ({ address }) => getContractMetadata(address),
   }),
   getTransaction: tool({
     description: 'Inspect a QMS Testnet transaction by its public hash: status, sender, recipient, value, block, gas and fee.',

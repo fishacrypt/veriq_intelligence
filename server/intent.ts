@@ -82,6 +82,9 @@ export function classify(text: string): Intent {
   const blockLive = BLOCK_Q.test(lower) && BLOCK_LIVE.test(lower)
   const netLive = NET_CORE.test(lower) && LIVE_WORDS.test(lower)
   const activity = ACTIVITY.test(lower)
+  const addressActivity = /\b(address|account|wallet)\b/.test(lower) && /\b(activity|history|transactions?|transfers?|doing|interactions?)\b/.test(lower)
+  const tokenActivity = /\b(token|erc.?20)\b/.test(lower) && /\b(transfers?|activity|history)\b/.test(lower)
+  const contractMetadata = /\b(contract|verified|source code|compiler|abi)\b/.test(lower) && addresses.length > 0
   // Explanatory questions about protocol concepts (e.g. "Explain how QMS combines
   // PoUW with post-quantum finality") must reach Gemini, not be mistaken for a
   // request for the current finality height. Explicit live-state verbs still win.
@@ -102,5 +105,5 @@ export function classify(text: string): Intent {
   else if (STATIC.test(lower) || text.trim().length < 16) kind = 'static'
   else kind = 'unknown'
 
-  return { kind, hashes, addresses, malformed, network, activity, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
+  return { kind, hashes, addresses, malformed, network, activity, addressActivity, tokenActivity, contractMetadata, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
 }
