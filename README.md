@@ -36,7 +36,7 @@ All are read only by the backend and never sent to the browser. There is no `VIT
 One Vercel project serves the Vite frontend and the API on the same domain. The API runs as Vercel Functions on the Bun runtime (`bunVersion: "1.x"` in `vercel.json`).
 
 - `server/app.ts` holds the request handler (routing, validation, rate limits, chat). `server/index.ts` mounts it on `Bun.serve()` for local use. `api/*.ts` mount the same handler as Vercel Functions through `server/vercel.ts`, so the logic exists once.
-- Routes: `/api/health`, `/api/status`, `/api/network`, `/api/blocks`, `/api/ecosystem`, `/api/chat`, `/api/wallet/<address>`, `/api/tx/<hash>`. One small file per route in `api/` (plain Vite projects do not support catch-all function files).
+- Routes: `/api/health`, `/api/status`, `/api/network`, `/api/blocks`, `/api/ecosystem`, `/api/chat`, `/api/wallet/<address>`, `/api/tx/<hash>`, `/api/tokens?q=<query>`, `/api/contracts?q=<query>`. One small file per route in `api/` (plain Vite projects do not support catch-all function files).
 - `vercel.json`: install `bun install --frozen-lockfile`, build `bun run build:web`, output `dist`, chat and lookup functions limited to 60 s, and a single-page-app fallback that excludes `/api/`.
 
 Steps:
