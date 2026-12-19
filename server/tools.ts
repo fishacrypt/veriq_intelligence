@@ -1,7 +1,7 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
-import { MAX_BLOCKS, MIN_BLOCKS, getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
+import { MAX_BLOCKS, MIN_BLOCKS, getBlockInfo, getContractLogs, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTokenBalance, getTransactionInfo, getWalletInfo, readContractFunction, decodeTransactionCall, decodeTransactionEvents } from './qms.js'
 
 /**
  * Read-only tools exposed to the model. Every tool reads the real QMS RPC; none can sign or send.
@@ -41,6 +41,36 @@ export const veriqTools = {
     description: 'Inspect a QMS Testnet transaction by its public hash: status, sender, recipient, value, block, gas and fee.',
     inputSchema: z.object({ hash: z.string().describe('0x-prefixed 32-byte transaction hash copied from the user message') }),
     execute: async ({ hash }) => getTransactionInfo(hash),
+  }),
+  getTokenBalance: tool({
+    description: 'Read an ERC-20 token balance on QMS Testnet using the token contract and public owner address. Returns token symbol, decimals and formatted balance.',
+    inputSchema: z.object({ tokenAddress: z.string(), ownerAddress: z.string() }),
+    execute: async ({ tokenAddress, ownerAddress }) => getTokenBalance(tokenAddress, ownerAddress),
+  }),
+  readContract: tool({
+    description: 'Call a smart contract function on QMS Testnet. Only view or pure ABI functions are accepted; this tool cannot change chain state.',
+    inputSchema: z.object({
+      address: z.string(),
+      abi: z.array(z.string()).min(1).max(30).describe('Human-readable ABI entries, including the exact view/pure function signature'),
+      functionName: z.string(),
+      args: z.array(z.unknown()).max(20).default([]),
+    }),
+    execute: async ({ address, abi, functionName, args }) => readContractFunction(address, abi, functionName, args),
+  }),
+  getContractLogs: tool({
+    description: 'Read raw event logs emitted by a QMS contract over a bounded block range of at most 2,000 blocks.',
+    inputSchema: z.object({ address: z.string(), fromBlock: z.number().int().nonnegative(), toBlock: z.number().int().nonnegative() }),
+    execute: async ({ address, fromBlock, toBlock }) => getContractLogs(address, fromBlock, toBlock),
+  }),
+  decodeTransactionCall: tool({
+    description: 'Decode a transaction call input using a supplied human-readable ABI. Requires the transaction hash and ABI.',
+    inputSchema: z.object({ hash: z.string(), abi: z.array(z.string()).min(1).max(30) }),
+    execute: async ({ hash, abi }) => decodeTransactionCall(hash, abi),
+  }),
+  decodeTransactionEvents: tool({
+    description: 'Decode receipt event logs for a QMS transaction using a supplied human-readable ABI. Requires transaction hash and ABI.',
+    inputSchema: z.object({ hash: z.string(), abi: z.array(z.string()).min(1).max(30) }),
+    execute: async ({ hash, abi }) => decodeTransactionEvents(hash, abi),
   }),
   getEcosystem: tool({
     description: 'Registered QMS ecosystem projects and developer resources (explorer, faucet, RPC). Static registry, no RPC call.',
