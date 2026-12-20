@@ -23,6 +23,7 @@ export interface Intent {
   tokenDirectory: boolean
   contractDirectory: boolean
   contractMetadata: boolean
+  contractRelationships: boolean
   finality: boolean
   blockIdentifier: string | null
   blockCount: number
@@ -96,6 +97,7 @@ export function classify(text: string): Intent {
   const contractDirectory = /\b(contract|contracts|smart contract|verified contract)\b/.test(lower) && /\b(search|find|discover|list|directory|catalogue|catalog)\b/.test(lower) && addresses.length === 0
   const tokenDirectory = /\b(token|erc.?20|tokens)\b/.test(lower) && /\b(search|find|discover|list|directory|catalogue|catalog)\b/.test(lower) && addresses.length === 0
   const contractMetadata = /\b(contract|verified|source code|compiler|abi)\b/.test(lower) && addresses.length > 0
+  const contractRelationships = /\b(relationship|relationships|interactions|interacting|connected|connections|counterparties|ecosystem map|contract graph)\b/.test(lower) && addresses.length > 0
   // Explanatory questions about protocol concepts (e.g. "Explain how QMS combines
   // PoUW with post-quantum finality") must reach Gemini, not be mistaken for a
   // request for the current finality height. Explicit live-state verbs still win.
@@ -116,5 +118,5 @@ export function classify(text: string): Intent {
   else if (STATIC.test(lower) || text.trim().length < 16) kind = 'static'
   else kind = 'unknown'
 
-  return { kind, hashes, addresses, malformed, network, activity, addressActivity, tokenActivity, tokenMetadata, tokenHolders, tokenDirectory, contractDirectory, contractMetadata, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
+  return { kind, hashes, addresses, malformed, network, activity, addressActivity, tokenActivity, tokenMetadata, tokenHolders, tokenDirectory, contractDirectory, contractMetadata, contractRelationships, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
 }
