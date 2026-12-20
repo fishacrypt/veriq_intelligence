@@ -70,12 +70,12 @@ async function gatherLive(intent: Intent, emit: Emit, latestUserText: string): P
     if (query) jobs.push({ name: 'searchTokenDirectory', input: { query }, run: () => searchTokenDirectory(query) })
   }
   for (const address of intent.addresses) {
-    jobs.push({ name: 'getWalletInfo', input: { address }, run: () => getWalletInfo(address) })
+    if (!intent.contractRelationships) jobs.push({ name: 'getWalletInfo', input: { address }, run: () => getWalletInfo(address) })
     if (intent.addressActivity) jobs.push({ name: 'getAddressActivity', input: { address }, run: () => getAddressActivity(address) })
     if (intent.tokenActivity) jobs.push({ name: 'getAddressTokenTransfers', input: { address }, run: () => getAddressTokenTransfers(address) })
     if (intent.tokenMetadata) jobs.push({ name: 'getTokenMetadata', input: { address }, run: () => getTokenMetadata(address) })
     if (intent.tokenHolders) jobs.push({ name: 'getTokenHolders', input: { address }, run: () => getTokenHolders(address) })
-    if (intent.contractMetadata) jobs.push({ name: 'getContractMetadata', input: { address }, run: () => getContractMetadata(address) })
+    if (intent.contractMetadata && !intent.contractRelationships) jobs.push({ name: 'getContractMetadata', input: { address }, run: () => getContractMetadata(address) })
   }
   if (intent.network && !intent.blockIdentifier && !intent.finality && intent.hashes.length === 0) jobs.push({ name: 'getNetworkStatus', input: {}, run: () => getNetworkStatus() })
   if (intent.activity && intent.hashes.length === 0 && !intent.blockIdentifier) jobs.push({ name: 'getRecentBlocks', input: { count: intent.blockCount }, run: () => getRecentBlocks(intent.blockCount) })
