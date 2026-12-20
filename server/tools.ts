@@ -2,6 +2,7 @@ import { tool } from 'ai'
 import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory, searchVerifiedContracts, getContractRelationships, getTokenDistribution } from './explorer.js'
 import { z } from 'zod'
 import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
+import { getEcosystemProjects } from '../src/lib/qms-projects.js'
 import { MAX_BLOCKS, MIN_BLOCKS, getBlockInfo, getContractLogs, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTokenBalance, getTransactionInfo, getWalletInfo, readContractFunction, decodeTransactionCall, decodeTransactionEvents } from './qms.js'
 
 /**
@@ -117,6 +118,11 @@ export const veriqTools = {
     description: 'Decode receipt event logs for a QMS transaction using a supplied human-readable ABI. Requires transaction hash and ABI.',
     inputSchema: z.object({ hash: z.string(), abi: z.array(z.string()).min(1).max(30) }),
     execute: async ({ hash, abi }) => decodeTransactionEvents(hash, abi),
+  }),
+  getEcosystemProjects: tool({
+    description: 'Search or list VeriQ curated QMS ecosystem project records. Each entry links to public repository evidence; this is not an official QMS registry and does not imply QMS endorsement or verified deployment.',
+    inputSchema: z.object({ query: z.string().max(80).optional() }),
+    execute: async ({ query }) => getEcosystemProjects(query ?? ''),
   }),
   getEcosystem: tool({
     description: 'Registered QMS ecosystem projects and developer resources (explorer, faucet, RPC). Static registry, no RPC call.',

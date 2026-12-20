@@ -1,6 +1,7 @@
 import { google } from '@ai-sdk/google'
 import { stepCountIs, streamText } from 'ai'
 import { z } from 'zod'
+import { getEcosystemProjects } from '../src/lib/qms-projects.js'
 import { ECOSYSTEM, QMS_FACTS, SECRET_WARNING, buildSystemPrompt } from '../src/lib/qms-knowledge.js'
 import type { BlockInfo, ChatEvent, FinalityStatus, NetworkStatus, RecentBlocks, TransactionInfo, WalletInfo } from '../src/lib/qms-types.js'
 import { classify, detectSecret, type Intent } from './intent.js'
@@ -51,6 +52,11 @@ interface LiveResult {
 
 async function gatherLive(intent: Intent, emit: Emit, latestUserText: string): Promise<LiveResult[]> {
   const jobs: { name: string; input: unknown; run: () => Promise<unknown> }[] = []
+  if (intent.projectDirectory) {
+    const match = latestUserText.match(/\b(?:for|about|in)\s+([a-z0-9][a-z0-9 ._-]{1,60})/i)
+    const query = match?.[1]?.trim().replace(/[.,!?;:]+$/, '')
+    jobs.push({ name: 'getEcosystemProjects', input: { query: query || null }, run: async () => getEcosystemProjects(query || '') })
+  }
   for (const hash of intent.hashes) if (hash !== intent.blockIdentifier) jobs.push({ name: 'getTransaction', input: { hash }, run: () => getTransactionInfo(hash) })
   if (intent.blockIdentifier) jobs.push({ name: 'getBlockInfo', input: { identifier: intent.blockIdentifier }, run: () => getBlockInfo(intent.blockIdentifier!) })
   if (intent.finality) jobs.push({ name: 'getFinalityStatus', input: {}, run: () => getFinalityStatus() })
@@ -306,6 +312,12 @@ function describe(r: LiveResult): string {
     if (!data.items?.length) return `QMSScan returned no verified contract matches for "${data.query}". This does not prove no such contract exists.`
     const rows = data.items.slice(0, 20).map((x: any) => `- ${x.name ?? 'Name unavailable'} | ${x.address ?? 'address unavailable'} | compiler ${x.compilerVersion ?? 'unavailable'} | verified ${x.verifiedAt ?? 'date unavailable'} | tags ${x.publicTags?.map((t: any) => t.displayName ?? t.label).filter(Boolean).join(', ') || 'none reported'} | ${x.explorerUrl ?? ''}`)
     return `QMSScan indexed verified-contract results for "${data.query}":\n${rows.join('\n')}${data.nextPage ? '\nMore results are available using the returned cursor.' : ''} These are explorer-indexed verified contracts, not a canonical QMS project or DeFi protocol registry.`
+  }
+  if (r.name === 'getEcosystemProjects') {
+    const data = r.output as any
+    if (!data.ok) return 'VeriQ project directory lookup failed.'
+    const rows = data.projects.map((p: any) => `- ${p.name} (${p.category}) — ${p.summary}\n  Repository: ${p.repositoryUrl}\n  Evidence: public repository record; QMS deployment and contract mapping not assessed.`)
+    return `VeriQ curated QMS ecosystem project directory (${data.total} result(s)):\n${rows.join('\n')}\n\nSource: ${data.source}. ${data.caveat}`
   }
   if (r.name === 'searchTokenDirectory') {
     const data = r.output as { ok: boolean; query?: string; items?: any[]; error?: string }

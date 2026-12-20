@@ -25,6 +25,7 @@ export interface Intent {
   contractDirectory: boolean
   contractMetadata: boolean
   contractRelationships: boolean
+  projectDirectory: boolean
   finality: boolean
   blockIdentifier: string | null
   blockCount: number
@@ -99,6 +100,7 @@ export function classify(text: string): Intent {
   const contractDirectory = /\b(contract|contracts|smart contract|verified contract)\b/.test(lower) && /\b(search|find|discover|list|directory|catalogue|catalog)\b/.test(lower) && addresses.length === 0
   const tokenDirectory = /\b(token|erc.?20|tokens)\b/.test(lower) && /\b(search|find|discover|list|directory|catalogue|catalog)\b/.test(lower) && addresses.length === 0
   const contractMetadata = /\b(contract|verified|source code|compiler|abi)\b/.test(lower) && addresses.length > 0
+  const projectDirectory = /\b(projects?|ecosystem)\b/.test(lower) && /\b(search|find|discover|list|directory|catalogue|catalog|show|get)\b/.test(lower)
   const contractRelationships = /\b(relationship|relationships|interactions|interacting|connected|connections|counterparties|ecosystem map|contract graph)\b/.test(lower) && addresses.length > 0
   // Explanatory questions about protocol concepts (e.g. "Explain how QMS combines
   // PoUW with post-quantum finality") must reach Gemini, not be mistaken for a
@@ -116,9 +118,9 @@ export function classify(text: string): Intent {
 
   const hasIds = hashes.length > 0 || addresses.length > 0
   let kind: Intent['kind']
-  if (hasIds || network || tokenDirectory || contractDirectory) kind = 'live'
+  if (hasIds || network || tokenDirectory || contractDirectory || projectDirectory) kind = 'live'
   else if (STATIC.test(lower) || text.trim().length < 16) kind = 'static'
   else kind = 'unknown'
 
-  return { kind, hashes, addresses, malformed, network, activity, addressActivity, tokenActivity, tokenMetadata, tokenHolders, tokenDistribution, tokenDirectory, contractDirectory, contractMetadata, contractRelationships, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
+  return { kind, hashes, addresses, malformed, network, activity, addressActivity, tokenActivity, tokenMetadata, tokenHolders, tokenDistribution, tokenDirectory, contractDirectory, contractMetadata, contractRelationships, projectDirectory, finality, blockIdentifier, blockCount, secret: detectSecret(text) }
 }

@@ -1,4 +1,5 @@
 import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
+import { getEcosystemProjects } from '../src/lib/qms-projects.js'
 import type { ApiStatus } from '../src/lib/qms-types.js'
 import { GEMINI_MODEL, chatBodySchema, chatStream, geminiConfigured } from './chat.js'
 import { log } from './metrics.js'
@@ -137,7 +138,9 @@ export async function handle(req: Request, ctx: RequestContext = {}): Promise<Re
         res = respond(await getNetworkStatus(), 200)
         break
       case 'ecosystem':
-        res = respond(ECOSYSTEM, 200)
+        res = url.searchParams.get('kind') === 'projects'
+          ? respond(getEcosystemProjects(url.searchParams.get('q') ?? ''), 200)
+          : respond(ECOSYSTEM, 200)
         break
       case 'contracts': {
         const query = url.searchParams.get('q') ?? ''
