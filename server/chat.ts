@@ -57,7 +57,7 @@ async function gatherLive(intent: Intent, emit: Emit, latestUserText: string): P
   if (intent.contractDirectory) {
     const queryMatch = latestUserText.match(/\b(?:for|named|called)\s+[\"']?([a-z0-9][a-z0-9._-]{1,79})/i)
     const fallbackMatch = latestUserText.match(/\b(?:search|find|discover|list)\b.*?\b(?:contracts?|verified)\b\s+[\"']?([a-z0-9][a-z0-9._-]{1,79})/i)
-    const query = (queryMatch?.[1] ?? fallbackMatch?.[1])?.trim()
+    const query = (queryMatch?.[1] ?? fallbackMatch?.[1])?.trim().replace(/[.,!?;:]+$/, '')
     if (query) jobs.push({ name: 'searchVerifiedContracts', input: { query }, run: () => searchVerifiedContracts(query) })
   }
   if (intent.tokenDirectory) {
@@ -65,7 +65,7 @@ async function gatherLive(intent: Intent, emit: Emit, latestUserText: string): P
     // without accidentally including the user's requested output instructions.
     const queryMatch = latestUserText.match(/\b(?:for|named|called)\s+["']?([a-z0-9][a-z0-9._-]{1,79})/i)
     const fallbackMatch = latestUserText.match(/\b(?:search|find|discover|list)\b.*?\b(?:tokens?|erc.?20)\b\s+["']?([a-z0-9][a-z0-9._-]{1,79})/i)
-    const query = (queryMatch?.[1] ?? fallbackMatch?.[1])?.trim()
+    const query = (queryMatch?.[1] ?? fallbackMatch?.[1])?.trim().replace(/[.,!?;:]+$/, '')
     if (query) jobs.push({ name: 'searchTokenDirectory', input: { query }, run: () => searchTokenDirectory(query) })
   }
   for (const address of intent.addresses) {
