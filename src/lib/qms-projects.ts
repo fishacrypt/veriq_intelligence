@@ -10,15 +10,28 @@ export type QmsProject = {
   summary: string
   category: string
   network: 'QMS Testnet' | 'QMS Mainnet' | 'Not stated'
-  sourceType: 'public_repository'
+  sourceType: 'public_repository' | 'user_provided'
   sourceUrl: string
   repositoryUrl: string
-  verification: 'repository_evidence'
+  verification: 'repository_evidence' | 'user_provided'
   contractMapping: 'not_assessed'
   lastReviewed: string
 }
 
 export const QMS_PROJECTS: QmsProject[] = [
+  {
+    id: 'qwap',
+    name: 'QWAP',
+    summary: 'Native AMM DEX for swaps and liquidity provision (LP) on QMS Network.',
+    category: 'DEX / AMM',
+    network: 'QMS Testnet',
+    sourceType: 'user_provided',
+    sourceUrl: 'https://x.com/QMSNetwork',
+    repositoryUrl: '',
+    verification: 'user_provided',
+    contractMapping: 'not_assessed',
+    lastReviewed: '2026-12-21',
+  },
   {
     id: 'qpouch',
     name: 'QPouch',
@@ -58,11 +71,11 @@ export function getEcosystemProjects(query = '') {
   return {
     ok: true,
     checkedAt: new Date().toISOString(),
-    source: 'VeriQ curated public-repository catalog',
-    sourceType: 'community_repository_records',
+    source: 'VeriQ curated QMS project catalog',
+    sourceType: 'mixed_repository_and_user_provided_records',
     query: normalized || null,
     total: projects.length,
     projects,
-    caveat: 'This is not an official or exhaustive QMS project registry. Repository evidence establishes a public project record, not QMS endorsement, security review, production status, or verified on-chain deployment. Contract mappings are not assessed.',
+    caveat: 'This is not an official or exhaustive QMS project registry. Repository evidence or user-provided descriptions establish directory records only, not QMS endorsement, security review, production status, or verified on-chain deployment. Contract mappings are not assessed.',
   }
 }
