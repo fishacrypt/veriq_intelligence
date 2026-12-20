@@ -225,3 +225,44 @@ export async function searchVerifiedContracts(input: string, cursor?: string) {
     return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, query, errorKind: 'explorer-error' as const, error: e instanceof Error ? e.message : 'Verified contract search failed.' }
   }
 }
+
+/**
+ * Build an evidence-only relationship view for a public address.
+ * Edges are observed indexed interactions, never inferred protocol ownership.
+ */
+export async function getContractRelationships(input: string) {
+  const address = validAddress(input)
+  const checkedAt = now()
+  if (!address) return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, errorKind: 'invalid-input' as const, error: 'Provide a valid QMS address.' }
+  const [metadata, activity, transfers] = await Promise.all([
+    getContractMetadata(address),
+    getAddressActivity(address),
+    getAddressTokenTransfers(address),
+  ])
+  if (!metadata.ok && !activity.ok && !transfers.ok) {
+    return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, address, errorKind: 'explorer-error' as const, error: 'Contract metadata, transaction activity and token transfers could not be retrieved.' }
+  }
+  const edges = new Map<string, { address: string; transactionHashes: string[]; evidence: string[] }>()
+  const add = (other: string | null | undefined, hash: string | null | undefined, evidence: string) => {
+    if (!other || other.toLowerCase() === address.toLowerCase()) return
+    const key = other.toLowerCase()
+    const edge = edges.get(key) ?? { address: other, transactionHashes: [], evidence: [] }
+    if (hash && !edge.transactionHashes.includes(hash)) edge.transactionHashes.push(hash)
+    if (!edge.evidence.includes(evidence)) edge.evidence.push(evidence)
+    edges.set(key, edge)
+  }
+  for (const tx of activity.items ?? []) {
+    add(tx.from?.toLowerCase() === address.toLowerCase() ? tx.to : tx.from, tx.hash, 'QMSScan indexed transaction interaction')
+  }
+  for (const transfer of transfers.items ?? []) {
+    add(transfer.from?.toLowerCase() === address.toLowerCase() ? transfer.to : transfer.from, transfer.transactionHash, `QMSScan indexed ERC-20 transfer ${transfer.symbol ?? ''}`.trim())
+  }
+  return {
+    ok: true, checkedAt, source: 'QMSScan indexed explorer' as const, address,
+    contract: metadata.ok ? { isVerified: metadata.isVerified, name: metadata.name, compilerVersion: metadata.compilerVersion, abiAvailable: metadata.abiAvailable, explorerUrl: metadata.explorerUrl } : null,
+    relationships: [...edges.values()].slice(0, 100),
+    evidenceStatus: { metadata: metadata.ok ? 'available' : 'unavailable', transactions: activity.ok ? 'available' : 'unavailable', tokenTransfers: transfers.ok ? 'available' : 'unavailable' },
+    nextPageAvailable: Boolean(activity.nextPage || transfers.nextPage),
+    caveat: 'These are observed indexed interactions only. They do not establish common ownership, protocol membership, dependency, or trust. Results cover the first indexed page of transactions and token transfers.'
+  }
+}

@@ -6,7 +6,7 @@ import type { BlockInfo, ChatEvent, FinalityStatus, NetworkStatus, RecentBlocks,
 import { classify, detectSecret, type Intent } from './intent.js'
 import { log } from './metrics.js'
 import { getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
-import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory, searchVerifiedContracts } from './explorer.js'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory, searchVerifiedContracts, getContractRelationships } from './explorer.js'
 import { veriqTools } from './tools.js'
 
 export const GEMINI_MODEL = process.env.VERIQ_MODEL || 'gemini-3.8-flash'
@@ -54,6 +54,7 @@ async function gatherLive(intent: Intent, emit: Emit, latestUserText: string): P
   for (const hash of intent.hashes) if (hash !== intent.blockIdentifier) jobs.push({ name: 'getTransaction', input: { hash }, run: () => getTransactionInfo(hash) })
   if (intent.blockIdentifier) jobs.push({ name: 'getBlockInfo', input: { identifier: intent.blockIdentifier }, run: () => getBlockInfo(intent.blockIdentifier!) })
   if (intent.finality) jobs.push({ name: 'getFinalityStatus', input: {}, run: () => getFinalityStatus() })
+  if (intent.contractRelationships) for (const address of intent.addresses) jobs.push({ name: 'getContractRelationships', input: { address }, run: () => getContractRelationships(address) })
   if (intent.contractDirectory) {
     const queryMatch = latestUserText.match(/\b(?:for|named|called)\s+[\"']?([a-z0-9][a-z0-9._-]{1,79})/i)
     const fallbackMatch = latestUserText.match(/\b(?:search|find|discover|list)\b.*?\b(?:contracts?|verified)\b\s+[\"']?([a-z0-9][a-z0-9._-]{1,79})/i)
@@ -69,12 +70,12 @@ async function gatherLive(intent: Intent, emit: Emit, latestUserText: string): P
     if (query) jobs.push({ name: 'searchTokenDirectory', input: { query }, run: () => searchTokenDirectory(query) })
   }
   for (const address of intent.addresses) {
-    jobs.push({ name: 'getWalletInfo', input: { address }, run: () => getWalletInfo(address) })
+    if (!intent.contractRelationships) jobs.push({ name: 'getWalletInfo', input: { address }, run: () => getWalletInfo(address) })
     if (intent.addressActivity) jobs.push({ name: 'getAddressActivity', input: { address }, run: () => getAddressActivity(address) })
     if (intent.tokenActivity) jobs.push({ name: 'getAddressTokenTransfers', input: { address }, run: () => getAddressTokenTransfers(address) })
     if (intent.tokenMetadata) jobs.push({ name: 'getTokenMetadata', input: { address }, run: () => getTokenMetadata(address) })
     if (intent.tokenHolders) jobs.push({ name: 'getTokenHolders', input: { address }, run: () => getTokenHolders(address) })
-    if (intent.contractMetadata) jobs.push({ name: 'getContractMetadata', input: { address }, run: () => getContractMetadata(address) })
+    if (intent.contractMetadata && !intent.contractRelationships) jobs.push({ name: 'getContractMetadata', input: { address }, run: () => getContractMetadata(address) })
   }
   if (intent.network && !intent.blockIdentifier && !intent.finality && intent.hashes.length === 0) jobs.push({ name: 'getNetworkStatus', input: {}, run: () => getNetworkStatus() })
   if (intent.activity && intent.hashes.length === 0 && !intent.blockIdentifier) jobs.push({ name: 'getRecentBlocks', input: { count: intent.blockCount }, run: () => getRecentBlocks(intent.blockCount) })
@@ -318,6 +319,12 @@ function describe(r: LiveResult): string {
     if (!data.items?.length) return `QMSScan returned no holder records on this page for ${data.address}. This does not establish that the token has no holders.`
     const rows = data.items.slice(0, 20).map((x: any, index: number) => `- #${index + 1}: ${x.address ?? 'holder address unavailable'} | indexed raw balance ${x.rawBalance ?? 'unavailable'} | contract ${x.isContract === null ? 'unknown' : x.isContract ? 'yes' : 'no'} | verified ${x.isVerified === null ? 'unknown' : x.isVerified ? 'yes' : 'no'}`)
     return `QMSScan indexed holder records for ${data.address} (raw token units; not normalized because holder decimals were not confirmed):\n${rows.join('\n')}${data.nextPage ? '\nMore records are available using the returned pagination cursor.' : ''} Holder rankings are explorer-indexed balances, not proof of beneficial ownership.`
+  }
+  if (r.name === 'getContractRelationships') {
+    const d = r.output as { ok: boolean; address?: string; contract?: any; relationships?: any[]; evidenceStatus?: any; nextPageAvailable?: boolean; caveat?: string; error?: string }
+    if (!d.ok) return `Relationship lookup failed: ${d.error ?? 'unknown error'}`
+    const rows = (d.relationships ?? []).slice(0, 30).map((x: any) => `- ${x.address} | ${x.evidence.join('; ')} | transactions: ${x.transactionHashes.join(', ') || 'hash unavailable'}`)
+    return `Observed indexed relationships for ${d.address}:\nContract: ${d.contract?.name ?? 'metadata unavailable'}; verified: ${d.contract?.isVerified ?? 'unknown'}; ABI available: ${d.contract?.abiAvailable ?? 'unknown'}.\n${rows.length ? rows.join('\n') : 'No counterparties were found on the retrieved indexed pages.'}\nEvidence coverage: ${JSON.stringify(d.evidenceStatus)}. ${d.nextPageAvailable ? 'More indexed records are available through pagination.' : ''}\n${d.caveat}`
   }
   if (r.name === 'getContractMetadata') {
     const data = r.output as { ok: boolean; address?: string; isVerified?: boolean; name?: string | null; compilerVersion?: string | null; abiAvailable?: boolean; explorerUrl?: string; error?: string }
