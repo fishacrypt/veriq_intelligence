@@ -6,7 +6,7 @@ import type { BlockInfo, ChatEvent, FinalityStatus, NetworkStatus, RecentBlocks,
 import { classify, detectSecret, type Intent } from './intent.js'
 import { log } from './metrics.js'
 import { getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
-import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory } from './explorer.js'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory, searchVerifiedContracts } from './explorer.js'
 import { veriqTools } from './tools.js'
 
 export const GEMINI_MODEL = process.env.VERIQ_MODEL || 'gemini-3.8-flash'
@@ -54,6 +54,12 @@ async function gatherLive(intent: Intent, emit: Emit, latestUserText: string): P
   for (const hash of intent.hashes) if (hash !== intent.blockIdentifier) jobs.push({ name: 'getTransaction', input: { hash }, run: () => getTransactionInfo(hash) })
   if (intent.blockIdentifier) jobs.push({ name: 'getBlockInfo', input: { identifier: intent.blockIdentifier }, run: () => getBlockInfo(intent.blockIdentifier!) })
   if (intent.finality) jobs.push({ name: 'getFinalityStatus', input: {}, run: () => getFinalityStatus() })
+  if (intent.contractDirectory) {
+    const queryMatch = latestUserText.match(/\b(?:for|named|called)\s+[\"']?([a-z0-9][a-z0-9._-]{1,79})/i)
+    const fallbackMatch = latestUserText.match(/\b(?:search|find|discover|list)\b.*?\b(?:contracts?|verified)\b\s+[\"']?([a-z0-9][a-z0-9._-]{1,79})/i)
+    const query = (queryMatch?.[1] ?? fallbackMatch?.[1])?.trim()
+    if (query) jobs.push({ name: 'searchVerifiedContracts', input: { query }, run: () => searchVerifiedContracts(query) })
+  }
   if (intent.tokenDirectory) {
     // Accept natural phrasing such as "Search the QMS token directory for qUSD"
     // without accidentally including the user's requested output instructions.
@@ -291,6 +297,13 @@ function describe(r: LiveResult): string {
     const d = r.output as { ok: boolean; address?: string; name?: string | null; symbol?: string | null; decimals?: number | null; totalSupply?: string | null; holdersCount?: number | string | null; tokenType?: string | null; explorerUrl?: string; error?: string }
     if (!d.ok) return `Token profile lookup failed: ${d.error ?? 'unknown error'}`
     return `QMSScan indexed token profile for ${d.address}: ${d.name ?? 'name unavailable'} (${d.symbol ?? 'symbol unavailable'}); decimals ${d.decimals ?? 'unavailable'}; total supply ${d.totalSupply ?? 'unavailable'}; token type ${d.tokenType ?? 'unavailable'}; reported holders ${d.holdersCount ?? 'unavailable'}. Market price is not supplied. ${d.explorerUrl ?? ''}`
+  }
+  if (r.name === 'searchVerifiedContracts') {
+    const data = r.output as { ok: boolean; query?: string; items?: any[]; nextPage?: string | null; error?: string }
+    if (!data.ok) return `Verified contract search failed: ${data.error ?? 'unknown error'}`
+    if (!data.items?.length) return `QMSScan returned no verified contract matches for "${data.query}". This does not prove no such contract exists.`
+    const rows = data.items.slice(0, 20).map((x: any) => `- ${x.name ?? 'Name unavailable'} | ${x.address ?? 'address unavailable'} | compiler ${x.compilerVersion ?? 'unavailable'} | verified ${x.verifiedAt ?? 'date unavailable'} | tags ${x.publicTags?.map((t: any) => t.displayName ?? t.label).filter(Boolean).join(', ') || 'none reported'} | ${x.explorerUrl ?? ''}`)
+    return `QMSScan indexed verified-contract results for "${data.query}":\n${rows.join('\n')}${data.nextPage ? '\nMore results are available using the returned cursor.' : ''} These are explorer-indexed verified contracts, not a canonical QMS project or DeFi protocol registry.`
   }
   if (r.name === 'searchTokenDirectory') {
     const data = r.output as { ok: boolean; query?: string; items?: any[]; error?: string }
