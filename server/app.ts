@@ -187,7 +187,8 @@ export async function handle(req: Request, ctx: RequestContext = {}): Promise<Re
         if (value === null) { res = fail(400, 'Malformed address.'); break }
         const kind = url.searchParams.get('kind') ?? 'activity'
         const cursor = url.searchParams.get('cursor') ?? undefined
-        if (kind === 'activity') res = respond(await getAddressActivity(value, cursor), 200)
+        if (kind === 'relationships') res = respond(await getContractRelationships(value), 200)
+        else if (kind === 'activity') res = respond(await getAddressActivity(value, cursor), 200)
         else if (kind === 'tokens') res = respond(await getAddressTokenTransfers(value, cursor), 200)
         else if (kind === 'contract') res = respond(await getContractMetadata(value), 200)
         else if (kind === 'token') res = respond(await getTokenMetadata(value), 200)
