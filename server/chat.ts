@@ -6,7 +6,7 @@ import type { BlockInfo, ChatEvent, FinalityStatus, NetworkStatus, RecentBlocks,
 import { classify, detectSecret, type Intent } from './intent.js'
 import { log } from './metrics.js'
 import { getBlockInfo, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTransactionInfo, getWalletInfo } from './qms.js'
-import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory, searchVerifiedContracts, getContractRelationships } from './explorer.js'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory, searchVerifiedContracts, getContractRelationships, getTokenDistribution } from './explorer.js'
 import { veriqTools } from './tools.js'
 
 export const GEMINI_MODEL = process.env.VERIQ_MODEL || 'gemini-3.8-flash'
@@ -74,7 +74,8 @@ async function gatherLive(intent: Intent, emit: Emit, latestUserText: string): P
     if (intent.addressActivity) jobs.push({ name: 'getAddressActivity', input: { address }, run: () => getAddressActivity(address) })
     if (intent.tokenActivity) jobs.push({ name: 'getAddressTokenTransfers', input: { address }, run: () => getAddressTokenTransfers(address) })
     if (intent.tokenMetadata) jobs.push({ name: 'getTokenMetadata', input: { address }, run: () => getTokenMetadata(address) })
-    if (intent.tokenHolders) jobs.push({ name: 'getTokenHolders', input: { address }, run: () => getTokenHolders(address) })
+    if (intent.tokenDistribution) jobs.push({ name: 'getTokenDistribution', input: { address }, run: () => getTokenDistribution(address) })
+    else if (intent.tokenHolders) jobs.push({ name: 'getTokenHolders', input: { address }, run: () => getTokenHolders(address) })
     if (intent.contractMetadata && !intent.contractRelationships) jobs.push({ name: 'getContractMetadata', input: { address }, run: () => getContractMetadata(address) })
   }
   if (intent.network && !intent.blockIdentifier && !intent.finality && intent.hashes.length === 0) jobs.push({ name: 'getNetworkStatus', input: {}, run: () => getNetworkStatus() })
@@ -312,6 +313,12 @@ function describe(r: LiveResult): string {
     if (!data.items?.length) return `QMSScan returned no indexed ERC-20 token matches for "${data.query}". This is not proof that no such token exists on QMS Testnet.`
     const rows = data.items.slice(0, 20).map((x: any) => `- ${x.name ?? 'Name unavailable'} (${x.symbol ?? 'symbol unavailable'}) | ${x.address ?? 'address unavailable'} | decimals ${x.decimals ?? 'unavailable'} | reported holders ${x.reportedHolders ?? 'unavailable'} | ${x.explorerUrl ?? ''}`)
     return `QMSScan indexed ERC-20 directory results for "${data.query}":\n${rows.join('\n')}`
+  }
+  if (r.name === 'getTokenDistribution') {
+    const d = r.output as { ok: boolean; address?: string; token?: any; holderRecordsReturned?: number; topHolders?: any[]; concentration?: any; nextPageAvailable?: boolean; caveat?: string; error?: string }
+    if (!d.ok) return `Token distribution lookup failed: ${d.error ?? 'unknown error'}`
+    const rows = (d.topHolders ?? []).slice(0, 20).map((h: any, i: number) => `- #${i + 1} ${h.address} | ${h.balance ?? 'balance unavailable'} ${d.token?.symbol ?? ''} | ${h.sharePercent == null ? 'share unavailable' : h.sharePercent.toFixed(2) + '%'} | contract ${h.isContract === null ? 'unknown' : h.isContract ? 'yes' : 'no'} | verified ${h.isVerified === null ? 'unknown' : h.isVerified ? 'yes' : 'no'}`)
+    return `QMSScan indexed token distribution for ${d.token?.name ?? 'token'} (${d.token?.symbol ?? 'unknown symbol'}) at ${d.address}. Reported supply: ${d.token?.reportedTotalSupply ?? 'unavailable'}; reported holder count: ${d.token?.reportedHolderCount ?? 'unavailable'}. Top 10 concentration: ${d.concentration?.top10Percent ?? 'unavailable'}%; top 20: ${d.concentration?.top20Percent ?? 'unavailable'}%; top 50: ${d.concentration?.top50Percent ?? 'unavailable'}%. Holder records returned: ${d.holderRecordsReturned ?? 0}.\n${rows.join('\n')}\n${d.nextPageAvailable ? 'More indexed holder pages are available.' : 'No next holder page was reported.'}\n${d.caveat}\n${d.token?.explorerUrl ?? ''}`
   }
   if (r.name === 'getTokenHolders') {
     const data = r.output as { ok: boolean; address?: string; items?: any[]; nextPage?: string | null; error?: string }

@@ -1,4 +1,4 @@
-import { formatUnits, getAddress, isAddress } from 'viem'
+import { formatUnits, getAddress, isAddress, parseUnits } from 'viem'
 import { QMS_TESTNET, explorerAddressUrl } from '../src/lib/qms-network.js'
 
 const API = 'https://testnet.qmsscan.io/api/v2'
@@ -162,6 +162,40 @@ export async function getTokenHolders(input: string, cursor?: string) {
     return { ok: true, checkedAt, source: 'QMSScan indexed explorer' as const, address, items, nextPage: encodeCursor(data.next_page_params) }
   } catch (e) {
     return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, address, errorKind: 'explorer-error' as const, error: e instanceof Error ? e.message : 'Token holder lookup failed.' }
+  }
+}
+
+
+/** Calculate partial-page token holder concentration using indexed holder balances and indexed token supply. */
+export async function getTokenDistribution(input: string) {
+  const address = validAddress(input)
+  const checkedAt = now()
+  if (!address) return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, errorKind: 'invalid-input' as const, error: 'Provide a valid QMS token contract address.' }
+  const [metadata, holders] = await Promise.all([getTokenMetadata(address), getTokenHolders(address)])
+  if (!metadata.ok || !holders.ok) return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, address, errorKind: 'explorer-error' as const, error: !metadata.ok ? metadata.error : holders.error }
+  if (metadata.decimals == null || metadata.totalSupply == null) return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, address, errorKind: 'explorer-error' as const, error: 'Token decimals or reported total supply are unavailable; concentration cannot be calculated safely.' }
+  let supplyRaw: bigint
+  try { supplyRaw = parseUnits(metadata.totalSupply, metadata.decimals) } catch { return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, address, errorKind: 'explorer-error' as const, error: 'Reported total supply could not be normalized safely.' } }
+  if (supplyRaw <= 0n) return { ok: false, checkedAt, source: 'QMSScan indexed explorer' as const, address, errorKind: 'explorer-error' as const, error: 'Reported total supply is zero or invalid.' }
+  const ranked = (holders.items ?? []).map((holder: any) => {
+    let raw: bigint | null = null
+    try { if (holder.rawBalance != null) raw = BigInt(holder.rawBalance) } catch { raw = null }
+    return { address: holder.address, name: holder.name, rawBalance: holder.rawBalance, balance: raw == null ? null : formatUnits(raw, metadata.decimals!), sharePercent: raw == null ? null : Number((raw * 10000n) / supplyRaw) / 100, isContract: holder.isContract, isVerified: holder.isVerified }
+  }).filter((holder: any) => holder.address).sort((a: any, b: any) => {
+    const av = BigInt(a.rawBalance ?? '0'), bv = BigInt(b.rawBalance ?? '0')
+    return av === bv ? 0 : av > bv ? -1 : 1
+  })
+  const concentration = (count: number) => {
+    const sum = ranked.slice(0, count).reduce((total: bigint, holder: any) => total + BigInt(holder.rawBalance ?? '0'), 0n)
+    return Number((sum * 10000n) / supplyRaw) / 100
+  }
+  return {
+    ok: true, checkedAt, source: 'QMSScan indexed explorer' as const, address,
+    token: { name: metadata.name, symbol: metadata.symbol, decimals: metadata.decimals, reportedTotalSupply: metadata.totalSupply, reportedHolderCount: metadata.holdersCount, explorerUrl: metadata.explorerUrl },
+    holderRecordsReturned: ranked.length, topHolders: ranked.slice(0, 20),
+    concentration: { top10Percent: concentration(10), top20Percent: concentration(20), top50Percent: concentration(50), denominator: 'QMSScan reported total supply' },
+    nextPageAvailable: Boolean(holders.nextPage),
+    caveat: 'Concentration is calculated from the first indexed holder page and QMSScan-reported total supply. It is not a complete on-chain enumeration, proof of beneficial ownership, or evidence that addresses are controlled by the same entity. Percentages are rounded down to two decimal places.'
   }
 }
 

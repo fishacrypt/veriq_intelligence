@@ -1,5 +1,5 @@
 import { tool } from 'ai'
-import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory, searchVerifiedContracts, getContractRelationships } from './explorer.js'
+import { getAddressActivity, getAddressTokenTransfers, getContractMetadata, getTokenMetadata, getTokenHolders, searchTokenDirectory, searchVerifiedContracts, getContractRelationships, getTokenDistribution } from './explorer.js'
 import { z } from 'zod'
 import { ECOSYSTEM } from '../src/lib/qms-knowledge.js'
 import { MAX_BLOCKS, MIN_BLOCKS, getBlockInfo, getContractLogs, getFinalityStatus, getNetworkStatus, getRecentBlocks, getTokenBalance, getTransactionInfo, getWalletInfo, readContractFunction, decodeTransactionCall, decodeTransactionEvents } from './qms.js'
@@ -57,6 +57,11 @@ export const veriqTools = {
     description: 'Search QMSScan indexed ERC-20 token directory by token name or symbol. This is an explorer catalogue, not an official list of DeFi protocols.',
     inputSchema: z.object({ query: z.string().min(2).max(80) }),
     execute: async ({ query }) => searchTokenDirectory(query),
+  }),
+  getTokenDistribution: tool({
+    description: 'Calculate QMSScan-indexed top-holder token concentration from reported total supply and indexed holder balances. Partial first page only; not beneficial ownership. Use only with a token contract address.',
+    inputSchema: z.object({ address: z.string() }),
+    execute: async ({ address }) => getTokenDistribution(address),
   }),
   getTokenHolders: tool({
     description: 'Read the largest reported holders of a QMS token from QMSScan indexed holder data. This is not a complete on-chain proof of beneficial ownership; supports a pagination cursor.',
