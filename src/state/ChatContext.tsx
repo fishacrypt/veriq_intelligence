@@ -133,7 +133,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           body: JSON.stringify({ messages: [...history, { role: 'user', content: text, ...(attachments.length ? { attachments } : {}) }] }),
           signal: ctrl.signal,
         })
-        if (!res.ok || !res.body) throw new Error(`VeriQ API responded ${res.status}. Is the API server running?`)
+        if (!res.ok) {
+          let detail = ''
+          try {
+            const payload = await res.json() as { error?: string }
+            detail = payload.error ? ` ${payload.error}` : ''
+          } catch {
+            /* non-JSON proxy error */
+          }
+          throw new Error(`VeriQ API responded ${res.status}.${detail}`)
+        }
+        if (!res.body) throw new Error('VeriQ API returned an empty response stream.')
         const reader = res.body.getReader()
         const dec = new TextDecoder()
         let buf = ''
