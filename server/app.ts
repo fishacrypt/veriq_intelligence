@@ -215,12 +215,19 @@ export async function handle(req: Request, ctx: RequestContext = {}): Promise<Re
       case 'chat': {
         const body = await readJsonBody(req, MAX_CHAT_BODY_BYTES)
         if (!body.ok) {
+          log('chat-request-rejected', { reason: body.status === 413 ? 'body-too-large' : body.status === 415 ? 'unsupported-content-type' : 'invalid-json', status: body.status })
           res = fail(body.status, body.error)
           break
         }
         const parsed = chatBodySchema.safeParse(body.value)
         if (!parsed.success) {
-          res = fail(400, 'Invalid chat request.')
+          const issues = parsed.error.issues.slice(0, 8).map((issue) => ({
+            path: issue.path.join('.').slice(0, 120),
+            code: issue.code,
+            message: issue.message.slice(0, 160),
+          }))
+          log('chat-request-rejected', { reason: 'schema-validation', issues })
+          res = fail(400, `Invalid chat request: ${issues.map((issue) => `${issue.path || 'request'} — ${issue.message}`).join('; ')}`)
           break
         }
         const release = acquireChatSlot(key)
