@@ -79,7 +79,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       const latestAttachmentId = [...prior].reverse().find((m) => m.role === 'user' && m.attachments?.length)?.id
       const history = prior
         .filter((m) => m.text.trim() || m.attachments?.length)
-        .map((m) => ({ role: m.role, content: m.text, ...(m.id === latestAttachmentId && m.attachments?.length ? { attachments: m.attachments } : {}) }))
+        .map((m) => ({ role: m.role, content: m.text, ...(attachments.length === 0 && m.id === latestAttachmentId && m.attachments?.length ? { attachments: m.attachments } : {}) }))
         .slice(-20)
       const userMsg: ChatMessage = { id: uid(), role: 'user', text, attachments, parts: [] }
       const aId = uid()
