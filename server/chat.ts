@@ -14,7 +14,7 @@ export const GEMINI_MODEL = process.env.VERIQ_MODEL || 'gemini-3.8-flash'
 export const geminiConfigured = () => Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY)
 
 /** Hard ceilings that bound cost per request regardless of what the client sends. */
-export const CHAT_LIMITS = { maxMessages: 24, maxMessageChars: 4000, maxTotalChars: 24_000 }
+export const CHAT_LIMITS = { maxMessages: 24, maxMessageChars: 4000, maxTotalChars: 24_000, maxAttachmentBytes: 4 * 1024 * 1024, maxAttachments: 3, maxRequestBytes: 12 * 1024 * 1024 }
 const MODEL_TIMEOUT_MS = 25_000
 const MAX_OUTPUT_TOKENS = 900
 /** Tool-calling budget when intent is unclear: one tool round, then the answer. */
@@ -23,14 +23,32 @@ const MAX_TOOL_STEPS = 6
 export const chatBodySchema = z
   .object({
     messages: z
-      .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().min(1).max(CHAT_LIMITS.maxMessageChars) }).strict())
+      .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(CHAT_LIMITS.maxMessageChars), attachments: z.array(z.object({ name: z.string().min(1).max(160), mediaType: z.enum(['image/png','image/jpeg','image/webp','image/gif','application/pdf','text/plain','text/markdown','text/csv','application/json']), size: z.number().int().positive().max(CHAT_LIMITS.maxAttachmentBytes), data: z.string().min(1).max(6_000_000) }).strict()).max(CHAT_LIMITS.maxAttachments).optional() }).strict())
       .min(1)
       .max(CHAT_LIMITS.maxMessages),
   })
   .strict()
   .refine((b) => b.messages[b.messages.length - 1].role === 'user', { message: 'The last message must be from the user.' })
+  .refine((b) => b.messages.some((m) => m.content.trim() || m.attachments?.length), { message: 'A message or attachment is required.' })
+  .refine((b) => b.messages.reduce((n, m) => n + m.content.length + (m.attachments ?? []).reduce((a, f) => a + f.data.length, 0), 0) <= CHAT_LIMITS.maxTotalChars + 8_500_000, { message: 'Conversation attachments are too large.' })
+  .refine((b) => b.messages.every((m) => (m.attachments ?? []).every((f) => Math.floor(f.data.length * 3 / 4) <= f.size + 3)), { message: 'Attachment size does not match its data.' })
   .refine((b) => b.messages.reduce((n, m) => n + m.content.length, 0) <= CHAT_LIMITS.maxTotalChars, { message: 'Conversation too long.' })
 type Msg = z.infer<typeof chatBodySchema>['messages'][number]
+
+function modelMessages(messages: Msg[]) {
+  return messages.map((message) => {
+    if (!message.attachments?.length) return { role: message.role, content: message.content || '[Attachment provided]' }
+    const content: any[] = []
+    if (message.content.trim()) content.push({ type: 'text', text: message.content })
+    for (const file of message.attachments) {
+      const bytes = Uint8Array.from(atob(file.data), (char) => char.charCodeAt(0))
+      if (file.mediaType.startsWith('image/')) content.push({ type: 'image', image: bytes, mediaType: file.mediaType })
+      else if (file.mediaType === 'application/pdf') content.push({ type: 'file', data: bytes, mediaType: 'application/pdf', filename: file.name })
+      else content.push({ type: 'text', text: `\\n\\n[User-provided file: ${file.name}]\\n${new TextDecoder().decode(bytes)}` })
+    }
+    return { role: message.role, content }
+  })
+}
 
 type Emit = (e: ChatEvent) => void
 
@@ -162,7 +180,7 @@ async function runGemini(messages: Msg[], intent: Intent, emit: Emit, signal: Ab
       const result = streamText({
         model: google(model),
         system: buildSystemPrompt() + (live.length || intent.malformed.length ? liveContext(intent, live) : ''),
-        messages,
+        messages: modelMessages(messages) as any,
         tools: veriqTools,
         // A live-data request must execute its matching RPC tool in Gemini's own tool loop.
         // Force only step 0; later steps return to auto so the model can summarize without looping.
@@ -448,7 +466,7 @@ export function chatStream(rawMessages: Msg[], signal: AbortSignal, onClose?: ()
           return
         }
         // Earlier turns are client-supplied, so they are untrusted too: withhold anything that looks like a secret.
-        const messages = rawMessages.map((m) => (detectSecret(m.content) ? { ...m, content: '[message withheld: it may have contained a secret]' } : m))
+        const messages = rawMessages.map((m) => (detectSecret(m.content) ? { ...m, content: '[message withheld: it may have contained a secret]', attachments: [] } : m))
         const intent = classify(last)
         const instantAnswer = intent.kind === 'static' ? verifiedStaticAnswer(last) : null
         if (instantAnswer) {
