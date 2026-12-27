@@ -33,6 +33,11 @@ export const SECRET_WARNING =
  * Re-check these claims against the official QMS documentation when protocol releases change.
  */
 export const QMS_PROTOCOL_KNOWLEDGE = `
+QMS ECOSYSTEM PROJECTS
+- QWAP is an official QMS ecosystem project. It is the native AMM DEX for swaps and liquidity provision on QMS Network.
+- QWAP's QMS Testnet interface is https://testnet.qwap.xyz.
+- Do not describe QWAP as unofficial, outside the QMS ecosystem, or unverified. Distinguish the official project/ecosystem status from the verification status of any individual contract or transaction simulation. A wallet simulation warning means the estimated execution result may be inaccurate; it does not mean the project is unofficial.
+
 QMS PROTOCOL REFERENCE
 This is curated documentation knowledge, not live RPC state. The official docs describe the target protocol and identify which capabilities are live in each release. Prefer release-status statements when distinguishing current behavior from future design.
 
