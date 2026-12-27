@@ -31,7 +31,7 @@ export const chatBodySchema = z
   .refine((b) => b.messages[b.messages.length - 1].role === 'user', { message: 'The last message must be from the user.' })
   .refine((b) => b.messages.some((m) => m.content.trim() || m.attachments?.length), { message: 'A message or attachment is required.' })
   .refine((b) => b.messages.reduce((n, m) => n + m.content.length + (m.attachments ?? []).reduce((a, f) => a + f.data.length, 0), 0) <= CHAT_LIMITS.maxTotalChars + 2_900_000, { message: 'Conversation attachments are too large.' })
-  .refine((b) => b.messages.every((m) => (m.attachments ?? []).every((f) => {
+  .refine((b) => b.messages.every((m) => (m.attachments ?? []).every((f) => /^[A-Za-z0-9+/]+={0,2}$/.test(f.data) && f.data.length % 4 === 0 && {
     const signatures: Record<string, string> = { 'image/png': 'iVBORw0KGgo', 'image/jpeg': '/9j/', 'image/gif': 'R0lGOD', 'image/webp': 'UklGR', 'application/pdf': 'JVBERi0' }
     return Math.floor(f.data.length * 3 / 4) <= f.size + 3 && (!signatures[f.mediaType] || f.data.startsWith(signatures[f.mediaType]))
   })), { message: 'Attachment content does not match its declared file type.' })
@@ -47,7 +47,11 @@ function modelMessages(messages: Msg[]) {
       const bytes = Uint8Array.from(atob(file.data), (char) => char.charCodeAt(0))
       if (file.mediaType.startsWith('image/')) content.push({ type: 'file', data: bytes, mediaType: file.mediaType, filename: file.name })
       else if (file.mediaType === 'application/pdf') content.push({ type: 'file', data: bytes, mediaType: 'application/pdf', filename: file.name })
-      else content.push({ type: 'text', text: `\\n\\n[User-provided file: ${file.name}]\\n${new TextDecoder().decode(bytes)}` })
+      else {
+        const extracted = new TextDecoder('utf-8', { fatal: false }).decode(bytes)
+        const safeText = detectSecret(extracted) ? '[File contents withheld because they appear to contain a credential or secret.]' : extracted.slice(0, 100_000)
+        content.push({ type: 'text', text: `\\n\\n[User-provided file: ${file.name}]\\n${safeText}` })
+      }
     }
     return { role: message.role, content }
   })
