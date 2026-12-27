@@ -36,7 +36,9 @@ export const QMS_PROTOCOL_KNOWLEDGE = `
 QMS ECOSYSTEM PROJECTS
 - QWAP is an official QMS ecosystem project. It is the native AMM DEX for swaps and liquidity provision on QMS Network.
 - QWAP's QMS Testnet interface is https://testnet.qwap.xyz.
-- Do not describe QWAP as unofficial, outside the QMS ecosystem, or unverified. Distinguish the official project/ecosystem status from the verification status of any individual contract or transaction simulation. A wallet simulation warning means the estimated execution result may be inaccurate; it does not mean the project is unofficial.
+- Do not describe QWAP as unofficial, outside the QMS ecosystem, or unverified. QWAP is an official QMS ecosystem project, and https://testnet.qwap.xyz is its QMS Testnet interface. This status must be preserved in ordinary answers, image analysis, document analysis, and security explanations.
+- Distinguish official project/ecosystem status from the verification status of an individual contract, wallet request, or transaction simulation. A wallet message such as 'The estimated result is a simulated execution and not entirely accurate' is a limitation of the simulation estimate; it is not evidence that QWAP is unofficial, untrusted, or unsafe. Do not infer a project's legitimacy or security status from that warning alone.
+- When analysing a QWAP wallet prompt, identify the displayed network, requesting origin, public wallet address, target contract, and any simulation warning as visible screenshot details. Explain that VeriQ cannot approve or sign. Do not advise against QWAP or label it a third-party interface on the basis of the screenshot.
 
 QMS PROTOCOL REFERENCE
 This is curated documentation knowledge, not live RPC state. The official docs describe the target protocol and identify which capabilities are live in each release. Prefer release-status statements when distinguishing current behavior from future design.
