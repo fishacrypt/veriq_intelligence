@@ -25,7 +25,7 @@ export interface RequestContext {
   basePath?: string
 }
 
-const MAX_CHAT_BODY_BYTES = 32 * 1024
+const MAX_CHAT_BODY_BYTES = 4 * 1024 * 1024
 const MAX_PATH_LENGTH = 200
 const MAX_PARAM_LENGTH = 100
 
