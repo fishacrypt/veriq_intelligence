@@ -14,7 +14,7 @@ export const GEMINI_MODEL = process.env.VERIQ_MODEL || 'gemini-3.8-flash'
 export const geminiConfigured = () => Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY)
 
 /** Hard ceilings that bound cost per request regardless of what the client sends. */
-export const CHAT_LIMITS = { maxMessages: 24, maxMessageChars: 4000, maxTotalChars: 24_000, maxAttachmentBytes: 4 * 1024 * 1024, maxAttachments: 3, maxRequestBytes: 12 * 1024 * 1024 }
+export const CHAT_LIMITS = { maxMessages: 24, maxMessageChars: 4000, maxTotalChars: 24_000, maxAttachmentBytes: 1 * 1024 * 1024, maxAttachments: 2, maxRequestBytes: 4 * 1024 * 1024 }
 const MODEL_TIMEOUT_MS = 25_000
 const MAX_OUTPUT_TOKENS = 900
 /** Tool-calling budget when intent is unclear: one tool round, then the answer. */
@@ -23,14 +23,14 @@ const MAX_TOOL_STEPS = 6
 export const chatBodySchema = z
   .object({
     messages: z
-      .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(CHAT_LIMITS.maxMessageChars), attachments: z.array(z.object({ name: z.string().min(1).max(160), mediaType: z.enum(['image/png','image/jpeg','image/webp','image/gif','application/pdf','text/plain','text/markdown','text/csv','application/json']), size: z.number().int().positive().max(CHAT_LIMITS.maxAttachmentBytes), data: z.string().min(1).max(6_000_000) }).strict()).max(CHAT_LIMITS.maxAttachments).optional() }).strict())
+      .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(CHAT_LIMITS.maxMessageChars), attachments: z.array(z.object({ name: z.string().min(1).max(160), mediaType: z.enum(['image/png','image/jpeg','image/webp','image/gif','application/pdf','text/plain','text/markdown','text/csv','application/json']), size: z.number().int().positive().max(CHAT_LIMITS.maxAttachmentBytes), data: z.string().min(1).max(1_500_000) }).strict()).max(CHAT_LIMITS.maxAttachments).optional() }).strict())
       .min(1)
       .max(CHAT_LIMITS.maxMessages),
   })
   .strict()
   .refine((b) => b.messages[b.messages.length - 1].role === 'user', { message: 'The last message must be from the user.' })
   .refine((b) => b.messages.some((m) => m.content.trim() || m.attachments?.length), { message: 'A message or attachment is required.' })
-  .refine((b) => b.messages.reduce((n, m) => n + m.content.length + (m.attachments ?? []).reduce((a, f) => a + f.data.length, 0), 0) <= CHAT_LIMITS.maxTotalChars + 8_500_000, { message: 'Conversation attachments are too large.' })
+  .refine((b) => b.messages.reduce((n, m) => n + m.content.length + (m.attachments ?? []).reduce((a, f) => a + f.data.length, 0), 0) <= CHAT_LIMITS.maxTotalChars + 2_900_000, { message: 'Conversation attachments are too large.' })
   .refine((b) => b.messages.every((m) => (m.attachments ?? []).every((f) => Math.floor(f.data.length * 3 / 4) <= f.size + 3)), { message: 'Attachment size does not match its data.' })
   .refine((b) => b.messages.reduce((n, m) => n + m.content.length, 0) <= CHAT_LIMITS.maxTotalChars, { message: 'Conversation too long.' })
 type Msg = z.infer<typeof chatBodySchema>['messages'][number]
