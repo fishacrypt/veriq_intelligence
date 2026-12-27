@@ -31,7 +31,8 @@ export const chatBodySchema = z
   .refine((b) => b.messages[b.messages.length - 1].role === 'user', { message: 'The last message must be from the user.' })
   .refine((b) => b.messages.some((m) => m.content.trim() || m.attachments?.length), { message: 'A message or attachment is required.' })
   .refine((b) => b.messages.reduce((n, m) => n + m.content.length + (m.attachments ?? []).reduce((a, f) => a + f.data.length, 0), 0) <= CHAT_LIMITS.maxTotalChars + 2_900_000, { message: 'Conversation attachments are too large.' })
-  .refine((b) => b.messages.every((m) => (m.attachments ?? []).every((f) => /^[A-Za-z0-9+/]+={0,2}$/.test(f.data) && f.data.length % 4 === 0 && {
+  .refine((b) => b.messages.every((m) => (m.attachments ?? []).every((f) => {
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(f.data) || f.data.length % 4 !== 0) return false
     const signatures: Record<string, string> = { 'image/png': 'iVBORw0KGgo', 'image/jpeg': '/9j/', 'image/gif': 'R0lGOD', 'image/webp': 'UklGR', 'application/pdf': 'JVBERi0' }
     return Math.floor(f.data.length * 3 / 4) <= f.size + 3 && (!signatures[f.mediaType] || f.data.startsWith(signatures[f.mediaType]))
   })), { message: 'Attachment content does not match its declared file type.' })
