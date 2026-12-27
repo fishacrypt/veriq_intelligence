@@ -42,7 +42,7 @@ function modelMessages(messages: Msg[]) {
     if (message.content.trim()) content.push({ type: 'text', text: message.content })
     for (const file of message.attachments) {
       const bytes = Uint8Array.from(atob(file.data), (char) => char.charCodeAt(0))
-      if (file.mediaType.startsWith('image/')) content.push({ type: 'image', image: bytes, mediaType: file.mediaType })
+      if (file.mediaType.startsWith('image/')) content.push({ type: 'file', data: bytes, mediaType: file.mediaType, filename: file.name })
       else if (file.mediaType === 'application/pdf') content.push({ type: 'file', data: bytes, mediaType: 'application/pdf', filename: file.name })
       else content.push({ type: 'text', text: `\\n\\n[User-provided file: ${file.name}]\\n${new TextDecoder().decode(bytes)}` })
     }
