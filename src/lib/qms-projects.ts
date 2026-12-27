@@ -1,8 +1,8 @@
 /**
  * Curated QMS ecosystem project catalog.
  *
- * Entries here are developer/repository-sourced community records, not an official QMS registry.
- * On-chain relationships are deliberately marked unassessed until independently verified.
+ * Curated QMS ecosystem project records. QWAP is an official QMS ecosystem project.
+ * On-chain contract mappings remain separately assessed from project/ecosystem status.
  */
 export type QmsProject = {
   id: string
@@ -10,10 +10,10 @@ export type QmsProject = {
   summary: string
   category: string
   network: 'QMS Testnet' | 'QMS Mainnet' | 'Not stated'
-  sourceType: 'public_repository' | 'user_provided'
+  sourceType: 'official_qms_ecosystem' | 'public_repository' | 'user_provided'
   sourceUrl: string
   repositoryUrl: string
-  verification: 'repository_evidence' | 'user_provided'
+  verification: 'official_qms_ecosystem' | 'repository_evidence' | 'user_provided'
   contractMapping: 'not_assessed'
   lastReviewed: string
 }
@@ -25,10 +25,10 @@ export const QMS_PROJECTS: QmsProject[] = [
     summary: 'Native AMM DEX for swaps and liquidity provision (LP) on QMS Network.',
     category: 'DEX / AMM',
     network: 'QMS Testnet',
-    sourceType: 'user_provided',
-    sourceUrl: 'https://x.com/QMSNetwork',
+    sourceType: 'official_qms_ecosystem',
+    sourceUrl: 'https://testnet.qwap.xyz',
     repositoryUrl: '',
-    verification: 'user_provided',
+    verification: 'official_qms_ecosystem',
     contractMapping: 'not_assessed',
     lastReviewed: '2026-12-21',
   },
@@ -76,6 +76,6 @@ export function getEcosystemProjects(query = '') {
     query: normalized || null,
     total: projects.length,
     projects,
-    caveat: 'This is not an official or exhaustive QMS project registry. Repository evidence or user-provided descriptions establish directory records only, not QMS endorsement, security review, production status, or verified on-chain deployment. Contract mappings are not assessed.',
+    caveat: 'This is a VeriQ-curated project directory, not an exhaustive registry. QWAP is identified as an official QMS ecosystem project. For other entries, repository evidence or user-provided descriptions establish directory records only. Project/ecosystem status does not independently verify a specific contract deployment, security audit, or production status. Contract mappings are assessed separately.',
   }
 }

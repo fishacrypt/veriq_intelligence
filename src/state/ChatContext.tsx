@@ -11,12 +11,15 @@ export interface ToolCall {
   error?: string
 }
 
+export interface ChatAttachment { name: string; mediaType: string; size: number; data: string }
+
 export type Part = { kind: 'text'; text: string } | { kind: 'tool'; call: ToolCall }
 
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
   text: string
+  attachments?: ChatAttachment[]
   parts: Part[]
   pending?: boolean
   error?: string
@@ -33,7 +36,7 @@ interface ChatCtx {
   busy: boolean
   mode: 'gemini' | 'direct' | 'rpc' | null
   queries: QueryRecord[]
-  send: (text: string) => Promise<void>
+  send: (text: string, attachments?: ChatAttachment[]) => Promise<void>
   stop: () => void
   clear: () => void
 }
@@ -69,14 +72,16 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const send = useCallback(
-    async (raw: string) => {
+    async (raw: string, attachments: ChatAttachment[] = []) => {
       const text = raw.trim()
-      if (!text || busy) return
-      const history = messagesRef.current
-        .filter((m) => m.text.trim() && !m.error)
-        .map((m) => ({ role: m.role, content: m.text }))
+      if ((!text && attachments.length === 0) || busy) return
+      const prior = messagesRef.current.filter((m) => !m.error)
+      const latestAttachmentId = [...prior].reverse().find((m) => m.role === 'user' && m.attachments?.length)?.id
+      const history = prior
+        .filter((m) => m.text.trim() || m.attachments?.length)
+        .map((m) => ({ role: m.role, content: m.text, ...(attachments.length === 0 && m.id === latestAttachmentId && m.attachments?.length ? { attachments: m.attachments } : {}) }))
         .slice(-20)
-      const userMsg: ChatMessage = { id: uid(), role: 'user', text, parts: [] }
+      const userMsg: ChatMessage = { id: uid(), role: 'user', text, attachments, parts: [] }
       const aId = uid()
       setMessages((all) => [...all, userMsg, { id: aId, role: 'assistant', text: '', parts: [], pending: true }])
       setBusy(true)
@@ -125,10 +130,20 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         const res = await fetch(apiUrl('/chat'), {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ messages: [...history, { role: 'user', content: text }] }),
+          body: JSON.stringify({ messages: [...history, { role: 'user', content: text, ...(attachments.length ? { attachments } : {}) }] }),
           signal: ctrl.signal,
         })
-        if (!res.ok || !res.body) throw new Error(`VeriQ API responded ${res.status}. Is the API server running?`)
+        if (!res.ok) {
+          let detail = ''
+          try {
+            const payload = await res.json() as { error?: string }
+            detail = payload.error ? ` ${payload.error}` : ''
+          } catch {
+            /* non-JSON proxy error */
+          }
+          throw new Error(`VeriQ API responded ${res.status}.${detail}`)
+        }
+        if (!res.body) throw new Error('VeriQ API returned an empty response stream.')
         const reader = res.body.getReader()
         const dec = new TextDecoder()
         let buf = ''
@@ -156,7 +171,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         setBusy(false)
         abortRef.current = null
         setQueries((q) => {
-          const next = [{ q: text, at: Date.now(), tools: Array.from(new Set(usedTools)) }, ...q].slice(0, 20)
+          const next = [{ q: text || `Attachment: ${attachments.map((a) => a.name).join(', ')}`, at: Date.now(), tools: Array.from(new Set(usedTools)) }, ...q].slice(0, 20)
           try {
             localStorage.setItem(STORE_KEY, JSON.stringify(next))
           } catch {

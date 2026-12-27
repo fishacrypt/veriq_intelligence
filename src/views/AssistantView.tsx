@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Loader2, Square, Trash2, TriangleAlert } from 'lucide-react'
-import { useChat, type ChatMessage } from '@/state/ChatContext'
+import { ArrowUp, Loader2, Paperclip, FileText, X, Square, Trash2, TriangleAlert } from 'lucide-react'
+import { useChat, type ChatMessage, type ChatAttachment } from '@/state/ChatContext'
 import { useNetwork } from '@/state/NetworkContext'
 import { RichText } from '@/components/RichText'
 import { ToolCard } from '@/components/ToolCard'
@@ -11,7 +11,15 @@ function Bubble({ m }: { m: ChatMessage }) {
   if (m.role === 'user') {
     return (
       <div className="flex justify-end animate-fadeUp">
-        <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-[22px] rounded-br-md bg-white/[0.1] px-4 py-3 text-[15px] text-white">{m.text}</p>
+        <div className="max-w-[85%] space-y-2 rounded-[22px] rounded-br-md bg-white/[0.1] px-4 py-3 text-[15px] text-white">
+          {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}
+          {m.attachments?.map((file) => (
+            <div key={`${file.name}-${file.size}`} className="flex items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-xs">
+              {file.mediaType.startsWith('image/') ? <img src={`data:${file.mediaType};base64,${file.data}`} alt={file.name} className="h-12 w-12 rounded-lg object-cover" /> : <FileText size={18} />}
+              <span className="max-w-[190px] truncate">{file.name}</span>
+            </div>
+          ))}
+        </div>
       </div>
     )
   }
@@ -47,6 +55,9 @@ export function AssistantView() {
   const { messages, busy, send, stop, clear, mode } = useChat()
   const { apiStatus } = useNetwork()
   const [text, setText] = useState('')
+  const [files, setFiles] = useState<ChatAttachment[]>([])
+  const [fileError, setFileError] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
   const endRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -54,12 +65,33 @@ export function AssistantView() {
   }, [messages])
 
   const submit = () => {
-    if (!text.trim() || busy) return
-    void send(text)
+    if ((!text.trim() && files.length === 0) || busy) return
+    void send(text, files)
     setText('')
+    setFiles([])
+    setFileError('')
   }
   const direct = mode === 'direct' || (mode === null && apiStatus !== null && !apiStatus.geminiConfigured)
   const rpcMode = mode === 'rpc'
+  const allowedTypes = ['image/png','image/jpeg','image/webp','image/gif','application/pdf','text/plain','text/markdown','text/csv','application/json']
+  const addFiles = async (selected: FileList | null) => {
+    if (!selected) return
+    setFileError('')
+    const next = [...files]
+    for (const file of Array.from(selected)) {
+      if (!allowedTypes.includes(file.type)) { setFileError(`${file.name}: unsupported file type.`); continue }
+      if (file.size > 1024 * 1024) { setFileError(`${file.name}: maximum file size is 1 MB.`); continue }
+      if (next.length >= 2) { setFileError('You can attach up to 2 files per message.'); break }
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '')
+        reader.onerror = () => reject(new Error('Could not read selected file.'))
+        reader.readAsDataURL(file)
+      })
+      next.push({ name: file.name, mediaType: file.type, size: file.size, data })
+    }
+    setFiles(next)
+  }
 
   return (
     <div className="card flex h-[calc(100dvh-290px)] min-h-[440px] flex-col overflow-hidden md:h-[calc(100dvh-246px)] lg:h-[calc(100dvh-210px)] lg:min-h-[520px]">
@@ -105,12 +137,17 @@ export function AssistantView() {
       </div>
 
       <form
-        className="m-4 flex items-end gap-2 rounded-[22px] bg-white/[0.07] p-2 ring-1 ring-white/[0.06] focus-within:ring-mint/40"
+        className="m-4 flex flex-col gap-2 rounded-[22px] bg-white/[0.07] p-2 ring-1 ring-white/[0.06] focus-within:ring-mint/40"
         onSubmit={(e) => {
           e.preventDefault()
           submit()
         }}
       >
+        <input ref={fileRef} type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,text/markdown,text/csv,application/json" className="hidden" onChange={(e) => { void addFiles(e.target.files); e.currentTarget.value = '' }} />
+        {files.length > 0 && <div className="flex flex-wrap gap-2 px-2 pt-1">{files.map((file) => <span key={`${file.name}-${file.size}`} className="flex items-center gap-2 rounded-lg bg-white/[0.08] px-2 py-1 text-xs text-neutral-200">{file.name}<button type="button" aria-label={`Remove ${file.name}`} onClick={() => setFiles((all) => all.filter((x) => x !== file))}><X size={13}/></button></span>)}</div>}
+        {fileError && <p role="alert" className="px-2 text-xs text-red-300">{fileError}</p>}
+        <div className="flex items-end gap-2">
+        <button type="button" onClick={() => fileRef.current?.click()} disabled={busy || files.length >= 2} aria-label="Attach images or files" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-white/[0.08] text-neutral-300 disabled:opacity-40"><Paperclip size={17}/></button>
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -131,10 +168,11 @@ export function AssistantView() {
             <Square size={14} fill="currentColor" />
           </button>
         ) : (
-          <button type="submit" disabled={!text.trim()} aria-label="Send message" className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-mint text-black transition disabled:opacity-40">
+          <button type="submit" disabled={!text.trim() && files.length === 0} aria-label="Send message" className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-mint text-black transition disabled:opacity-40">
             <ArrowUp size={18} />
           </button>
         )}
+        </div>
       </form>
     </div>
   )

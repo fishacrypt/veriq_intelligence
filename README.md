@@ -51,6 +51,10 @@ Steps:
 - Chat answers stream; a request is cut off after 60 s. Plan limits for function duration apply.
 - Functions are stateless. Short in-memory caches (block data, network status) live only as long as an instance.
 
+## Platform readiness
+
+VeriQ chat supports user-provided images, PDFs and text documents within strict upload limits. See [`docs/PLATFORM_READINESS.md`](docs/PLATFORM_READINESS.md) for supported formats, privacy boundaries and the planned QMS platform integration model. Uploaded content is user-provided evidence, not independently verified QMS data.
+
 ## Network
 
 QMS Testnet, chain ID 19480. RPC `https://rpc.testnet.qms.finance`, explorer `https://testnet.qmsscan.io`, faucet `https://faucet.testnet.qms.finance`.
